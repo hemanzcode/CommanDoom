@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}#app #intro{position:fixed;z-index:20;align-content:safe center;grid-template-columns:minmax(0,1fr);justify-items:center;overflow:auto;background:var(--bg)}
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="format-detection" content="telephone=no"><script>(function(){try{if(matchMedia('(pointer:coarse)').matches||matchMedia('(hover:none)').matches)document.documentElement.classList.add('touch')}catch(e){}})();</script><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}#app #intro{position:fixed;z-index:20;align-content:safe center;grid-template-columns:minmax(0,1fr);justify-items:center;overflow:auto;background:var(--bg)}
 .hd>span{white-space:nowrap}
 .menu{box-sizing:border-box;width:min(560px,100%);max-width:none;margin:auto}
 .facs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
@@ -138,6 +138,77 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--
   #toast{top:auto;bottom:64px;max-width:80%;white-space:normal;text-align:center}
   .card{padding:16px}.card h2{font-size:22px}
 }
+/* Celular e tablet: o campo ocupa a tela; o painel vira folha inferior no retrato e coluna no paisagem. */
+html.touch,html.touch body{touch-action:none;overscroll-behavior:none;-webkit-text-size-adjust:100%;height:100%;height:100dvh}
+html.touch #app{height:100%;height:100dvh;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+html.touch #stage,html.touch #gl,html.touch #ov{touch-action:none}
+html.touch #side,html.touch #intro,html.touch #audio .card,html.touch .menu,html.touch #quit .card,html.touch #end .card,html.touch #pauseOv .card{touch-action:pan-x pan-y}
+html.touch button,html.touch .item,html.touch .tab,html.touch .fac,html.touch .map,html.touch .mb,html.touch summary,html.touch input{touch-action:manipulation}
+html.touch #side{border-left:0;border-top:1px solid var(--line);max-height:min(36dvh,252px);padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px));gap:3px;overflow:auto}
+html.touch #side h1{display:none}
+html.touch #side .hd{min-height:32px}
+html.touch #mini{position:fixed;top:max(8px,env(safe-area-inset-top,0px));right:max(8px,env(safe-area-inset-right,0px));width:96px;z-index:5;border-color:var(--me);touch-action:none}
+html.touch #info{min-height:0;max-height:34px;overflow:hidden;padding:3px 8px;font-size:11px}
+html.touch #info b{display:inline;margin:0 8px 0 0;font-size:12px}
+html.touch .tab{min-height:34px;padding:4px 2px}
+html.touch .tab span{display:none}
+html.touch .tab svg{width:20px;height:20px}
+html.touch .grid{display:flex;overflow-x:auto;gap:5px;padding-bottom:2px;-webkit-overflow-scrolling:touch}
+html.touch .grid .item{flex:0 0 74px;min-height:70px;padding:4px 2px}
+html.touch .grid .item svg{width:30px;height:30px}
+html.touch .mb{min-height:32px;padding:5px 9px;font-size:12px}
+html.touch #hud{max-width:calc(100% - 110px);top:max(6px,env(safe-area-inset-top,0px));left:max(6px,env(safe-area-inset-left,0px));gap:4px;flex-wrap:nowrap}
+html.touch .chip{min-width:0;padding:2px 6px 3px}
+html.touch .chip .k{font-size:8px;letter-spacing:.08em}
+html.touch .chip b{font-size:14px}
+html.touch #rot{top:max(44px,calc(env(safe-area-inset-top,0px) + 38px));bottom:auto;left:max(8px,env(safe-area-inset-left,0px));z-index:5}
+html.touch #rot button{width:40px;height:40px}
+html.touch #help{display:none}
+html.touch #tools{display:flex;left:max(6px,env(safe-area-inset-left,0px));right:max(6px,env(safe-area-inset-right,0px));bottom:6px;flex-direction:row;flex-wrap:wrap;gap:4px;max-width:none;z-index:5}
+html.touch #tools button{flex:0 0 auto;min-width:44px;min-height:40px;font-size:11px;padding:0 7px}
+html.touch #pbar{bottom:52px;z-index:6}
+html.touch #toast{top:auto;bottom:96px;max-width:86%;white-space:normal;text-align:center}
+html.touch #thint{bottom:52px}
+html.touch #intro{position:fixed;overflow:auto;align-content:start;padding:max(12px,env(safe-area-inset-top,0px)) 12px max(12px,env(safe-area-inset-bottom,0px));-webkit-overflow-scrolling:touch}
+html.touch .menu{width:min(560px,100%)}
+html.touch .menu h2{font-size:30px}
+html.touch .fac,html.touch .map,html.touch .seg button{min-height:44px}
+html.touch #start{width:100%;min-height:48px}
+html.touch #quit,html.touch #end,html.touch #audio,html.touch #pauseOv{position:fixed;z-index:24}
+html.touch .card{padding:16px;max-width:min(460px,100%)}
+html.touch .card h2{font-size:22px}
+html.touch .acts .mb{min-height:40px}
+#fsBtn{display:none}
+html.touch #fsBtn{display:inline-block}
+#pauseOv{position:absolute;inset:0;display:grid;place-items:center;background:rgba(7,10,13,.72);padding:16px;z-index:8}
+#pauseOv[hidden]{display:none}
+#thint{position:absolute;left:10px;right:10px;bottom:56px;z-index:6;background:rgba(11,15,19,.94);border:1px solid var(--line);padding:10px 12px;font:500 12px/1.4 var(--display);color:var(--fg)}
+#thint[hidden]{display:none}
+#thint button{margin-top:8px}
+@media (orientation:landscape){
+  html.touch #app{grid-template-columns:minmax(0,1fr) min(228px,36vw);grid-template-rows:minmax(0,1fr)}
+  html.touch #side{border-left:1px solid var(--line);border-top:0;max-height:none;height:auto;padding:6px 8px}
+  html.touch #mini{position:static;width:100%;height:88px;top:auto;right:auto;object-fit:contain}
+  html.touch #hud{max-width:calc(100% - 8px);flex-wrap:wrap}
+  html.touch #info{max-height:32px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  html.touch .grid{display:grid;grid-template-columns:repeat(3,1fr);overflow:visible}
+  html.touch .grid .item{flex:unset;min-height:70px}
+  html.touch #rot{top:max(48px,calc(env(safe-area-inset-top,0px) + 40px));bottom:auto}
+  html.touch #tools{right:auto;max-width:calc(100% - 8px);flex-wrap:wrap}
+  html.touch .menu{width:min(740px,100%)}
+  html.touch .maps{grid-template-columns:repeat(3,1fr)}
+  html.touch .facs{margin-bottom:8px}
+  html.touch .menu p{margin-bottom:8px}
+}
+@media (orientation:landscape) and (max-height:430px){
+  html.touch .menu h2{font-size:22px;margin:0}
+  html.touch .menu>p{display:none}
+  html.touch .fac span,html.touch .map span{display:none}
+  html.touch .fac,html.touch .map{min-height:40px;padding:8px}
+  html.touch .maps{grid-template-columns:repeat(5,1fr);margin-bottom:8px}
+  html.touch .facs,.seg{margin-bottom:8px}
+  html.touch details{margin-top:8px}
+}
 </style>
 
 <div id="app">
@@ -151,8 +222,9 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--
     </div>
     <div id="storm"></div>
     <div id="toast"></div>
-    <div id="tools"><button data-t="amove">Atacar</button><button data-t="stop">Parar</button><button data-t="all">Todos</button><button data-t="area">Área</button><button data-t="home">Base</button></div>
+    <div id="tools"><button data-t="amove">Atacar</button><button data-t="stop">Parar</button><button data-t="all">Todos</button><button data-t="area">Área</button><button data-t="home">Base</button><button data-t="cancel" aria-label="Cancelar">✕</button><button data-t="pause">Pausa</button><button data-t="zin" aria-label="Aproximar">+</button><button data-t="zout" aria-label="Afastar">−</button></div>
     <div id="pbar" hidden><button id="pok">Construir</button><button id="pno">Cancelar</button></div>
+    <div id="thint" hidden>Toque para selecionar e comandar. Arraste para mover a câmera, pinça para zoom. Use Área para selecionar várias unidades.<br><button class="btn" id="thintOk" type="button">ENTENDI</button></div>
     <div id="help">Setas ou bordas da tela: mover câmera · roda: zoom · Q/E: girar · arrastar: selecionar · botão direito: comandar · A + clique: atacar-mover · S: parar · P: pausar</div>
     <div id="intro">
       <div class="card menu">
@@ -179,7 +251,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--
           <dt>Neblina</dt><dd>explore para revelar o mapa e o inimigo</dd>
           <dt>Seleção</dt><dd>clique, arraste ou duplo clique</dd>
           <dt>Comando</dt><dd>botão direito move ou ataca; com um prédio de produção selecionado, define o ponto de reunião</dd>
-          <dt>Celular</dt><dd>toque seleciona e comanda, arraste move a câmera, pinça dá zoom</dd>
+          <dt>Celular</dt><dd>toque seleciona e comanda; arraste move a câmera; pinça ou +/− dá zoom; Área seleciona em caixa; Atacar, Parar, Todos, Base, Pausa e Cancelar ficam na barra inferior</dd>
         <dt>Câmera</dt><dd>Q e E giram, N volta ao ângulo inicial, ou use os botões ⟲ ⟳ na tela</dd>
         </dl></details>
       </div>
@@ -198,12 +270,15 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--
         <button class="btn" id="audClose" type="button">FECHAR</button>
       </div>
     </div>
+    <div id="pauseOv" hidden>
+      <div class="card"><h2>Pausado</h2><p>A partida está pausada.</p><button class="btn" id="resumeBtn" type="button">CONTINUAR</button></div>
+    </div>
     <div id="end" hidden>
       <div class="card"><h2 id="endT"></h2><p id="endP"></p><button class="btn" id="again">JOGAR DE NOVO</button></div>
     </div>
   </div>
   <aside id="side">
-    <div class="hd"><h1>COMMANDOOM</h1><span><button class="mb" id="menuBtn" type="button">Menu</button> <button class="mb" id="sndBtn">Áudio</button></span></div>
+      <div class="hd"><h1>COMMANDOOM</h1><span><button class="mb" id="fsBtn" type="button">Tela</button> <button class="mb" id="menuBtn" type="button">Menu</button> <button class="mb" id="sndBtn">Áudio</button></span></div>
     <canvas id="mini" width="400" height="258"></canvas>
     <div id="info"></div>
     <div class="acts"><button class="mb" id="repBtn">Reparar</button><button class="mb" id="sellBtn">Vender</button></div>
@@ -278,19 +353,19 @@ function addParts(type,g){ // peças que diferenciam a classe do modelo de base
 const TEAMCOL=['#35d0ff','#ff6a3a'];
 
 /* ---------- renderer ---------- */
-const COARSE=matchMedia('(pointer:coarse)').matches;
+const COARSE=document.documentElement.classList.contains('touch')||matchMedia('(pointer:coarse)').matches||matchMedia('(hover:none)').matches;
 const stage=$('stage'), glc=$('gl'), ovc=$('ov'), octx=ovc.getContext('2d');
-const R=new THREE.WebGLRenderer({canvas:glc,antialias:true});
-R.setPixelRatio(Math.min(devicePixelRatio||1,COARSE?1.5:2));
+const R=new THREE.WebGLRenderer({canvas:glc,antialias:!COARSE,powerPreference:'high-performance'});
+R.setPixelRatio(Math.min(devicePixelRatio||1,COARSE?1.35:2));
 R.outputEncoding=THREE.sRGBEncoding;
-R.shadowMap.enabled=true; R.shadowMap.type=THREE.PCFSoftShadowMap;
+R.shadowMap.enabled=true; R.shadowMap.type=COARSE?THREE.BasicShadowMap:THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0x120605);
 const cam=new THREE.OrthographicCamera(-1,1,1,-1,1,400);
 const CAMOFF=new THREE.Vector3(40,48,40);
 let camH=20, W=1,H=1, DPR=1; const target=new THREE.Vector3(0,0,0);
 function resize(){
-  W=Math.max(2,stage.clientWidth); H=Math.max(2,stage.clientHeight); DPR=Math.min(devicePixelRatio||1,COARSE?1.5:2);
-  R.setSize(W,H,false); ovc.width=W*DPR; ovc.height=H*DPR; applyCam();
+  W=Math.max(2,stage.clientWidth); H=Math.max(2,stage.clientHeight); DPR=Math.min(devicePixelRatio||1,COARSE?1.35:2);
+  R.setPixelRatio(DPR); R.setSize(W,H,false); ovc.width=Math.round(W*DPR); ovc.height=Math.round(H*DPR); applyCam();
 }
 function applyCam(){
   clampT();
@@ -1290,14 +1365,33 @@ function startPlacing(type){
   for(let y=0;y<d.h;y++)for(let x=0;x<d.w;x++){const p=new THREE.Mesh(new THREE.PlaneGeometry(.92,.92),gm);p.rotation.x=-Math.PI/2;p.position.set(x+.5-d.w/2,.06,y+.5-d.h/2);ghost.add(p)}
   const bx=new THREE.Mesh(new THREE.BoxGeometry(d.w*.85,.9,d.h*.85),new THREE.MeshBasicMaterial({color:0x5fd38d,transparent:true,opacity:.25,depthWrite:false}));bx.position.y=.5;ghost.add(bx);
   ghost.userData.mats=[gm,bx.material]; ghost.visible=false; scene.add(ghost); stage.style.cursor='copy';
-  if(appEl.classList.contains('touch')){$('pbar').hidden=false;updateGhost(W/2,H*.45)}
+  if(document.documentElement.classList.contains('touch')||(typeof appEl!=='undefined'&&appEl.classList.contains('touch'))){
+    $('pbar').hidden=false;
+    const spot=findPlaceSpot(type);
+    if(spot)ghostAtTile(spot.tx,spot.ty); else updateGhost(W/2,H*.45);
+    toast('Arraste o prédio e toque em Construir');
+    const cb=document.querySelector('[data-t=cancel]'); if(cb)cb.hidden=true;
+  }
 }
-function stopPlacing(){$('pbar').hidden=true;placing=null;if(ghost){scene.remove(ghost);ghost=null}stage.style.cursor=''}
+function stopPlacing(){$('pbar').hidden=true;placing=null;if(ghost){scene.remove(ghost);ghost=null}stage.style.cursor='';const cb=document.querySelector('[data-t=cancel]'); if(cb)cb.hidden=false}
 function placeOk(type,tx,ty){
   const d=DEF[type]; let near=false;
   for(let y=ty;y<ty+d.h;y++)for(let x=tx;x<tx+d.w;x++){if(blocked(x,y)||ore[idx(x,y)]>0)return false}
   for(const b of ents){if(b.dead||b.team!==0||b.k!=='b')continue;if(Math.abs(b.tx+b.w/2-(tx+d.w/2))<b.w/2+d.w/2+7&&Math.abs(b.ty+b.h/2-(ty+d.h/2))<b.h/2+d.h/2+7)near=true}
   return near;
+}
+function ghostAtTile(tx,ty){
+  if(!placing||!ghost)return; const d=DEF[placing.type];
+  placing.tx=tx; placing.ty=ty; placing.ok=placeOk(placing.type,tx,ty);
+  ghost.position.set(tx+d.w/2-N/2,hgt(tx+d.w/2-N/2,ty+d.h/2-N/2),ty+d.h/2-N/2); ghost.visible=true;
+  ghost.userData.mats.forEach(m=>m.color.set(placing.ok?0x5fd38d:0xff5d5d));
+}
+function findPlaceSpot(type){
+  const hq=ents.find(e=>!e.dead&&e.team===0&&e.type==='hq');
+  const cx=hq?hq.tx:48, cy=hq?hq.ty:48, hw=hq?hq.w:3, hh=hq?hq.h:3;
+  for(let r=0;r<14;r++)for(let ty=cy-r;ty<=cy+hh+r;ty++)for(let tx=cx-r;tx<=cx+hw+r;tx++)
+    if(inb(tx,ty)&&placeOk(type,tx,ty))return {tx,ty};
+  return null;
 }
 function updateGhost(px,py){
   if(!placing)return; const g=groundAt(px,py); if(!g){ghost.visible=false;return}
@@ -1322,9 +1416,10 @@ function updYaw(dt){
   CAMOFF.set(CAMR*sn,48,CAMR*cs); rightV.set(cs,0,-sn); fwdV.set(-sn,0,-cs);
 }
 const rel=e=>{const r=stage.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+let lastTouchAt=0; const fromTouch=()=>performance.now()-lastTouchAt<800;
 stage.addEventListener('contextmenu',e=>e.preventDefault());
 stage.addEventListener('mousedown',e=>{
-  if(paused||over)return; const [x,y]=rel(e);
+  if(fromTouch()||paused||over)return; const [x,y]=rel(e);
   if(e.button===1){pan={x:e.clientX,y:e.clientY};e.preventDefault();return}
   if(e.button===2){if(placing){stopPlacing();return}if(sw.mode||repairMode||sellMode){cancelModes();return}amoveMode=false;stage.style.cursor='';command(x,y,false);return}
   if(e.button===0){
@@ -1336,12 +1431,14 @@ stage.addEventListener('mousedown',e=>{
   }
 });
 window.addEventListener('mousemove',e=>{
+  if(fromTouch())return;
   const [x,y]=rel(e); mouse.x=x;mouse.y=y;mouse.in=x>=0&&y>=0&&x<=W&&y<=H;
   if(pan){const ppu=H/camH,dx=e.clientX-pan.x,dy=e.clientY-pan.y;target.addScaledVector(rightV,-dx/ppu);target.addScaledVector(fwdV,dy/(ppu*SQ));clampT();pan.x=e.clientX;pan.y=e.clientY}
   if(drag){drag.x=x;drag.y=y}
   if(placing)updateGhost(x,y);
 });
 window.addEventListener('mouseup',e=>{
+  if(fromTouch()){drag=null;pan=null;miniDrag=false;return}
   if(e.button===1)pan=null;
   if(e.button===0&&drag){const d=drag;drag=null;if(Math.hypot(d.x-d.sx,d.y-d.sy)<5)clickSelect(d.sx,d.sy,d.shift);else boxSelect(d)}
   miniDrag=false;
@@ -1356,7 +1453,7 @@ window.addEventListener('keydown',e=>{
   if(k==='a'&&sel.some(u=>u.k==='u'&&u.team===0&&u.type!=='harvester')){amoveMode=true;stage.style.cursor='crosshair'}
   if(/^[1-9]$/.test(k)){if(e.ctrlKey||e.metaKey){groups[k]=sel.filter(s=>s.team===0);e.preventDefault()}else if(groups[k]){setSel(groups[k].filter(s=>!s.dead))}}
 });
-window.addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());if(e.key.toLowerCase()==='p'&&!over&&$('intro').hidden){paused=!paused;toast(paused?'Pausado (P para continuar)':'Retomado')}});
+window.addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());if(e.key.toLowerCase()==='p'&&!over&&$('intro').hidden){paused=!paused;toast(paused?'Pausado (P para continuar)':'Retomado');syncPauseUi()}});
 window.addEventListener('blur',()=>keys.clear());
 function clampT(){ // mantém a tela sobre o mapa em qualquer ângulo de câmera
   const L=N/Math.SQRT2, a=camH*W/H/2, b=camH/(2*SQ), D=Math.max(0,L-.5*(a+b))/Math.SQRT2;
@@ -1534,7 +1631,17 @@ function updFog(){
 }
 
 /* ---------- toque (celular e tablet) ---------- */
-const appEl=$('app'); if(COARSE)appEl.classList.add('touch');
+const appEl=$('app'); if(COARSE){appEl.classList.add('touch');document.documentElement.classList.add('touch')}
+function unlockAudio(){if(!AC)audioInit(); if(AC&&AC.state==='suspended')AC.resume()}
+function syncPauseUi(){
+  const show=paused&&!over&&$('intro').hidden&&$('quit').hidden&&document.documentElement.classList.contains('touch');
+  $('pauseOv').hidden=!show;
+  const pb=document.querySelector('[data-t=pause]'); if(pb){pb.classList.toggle('on',paused);pb.textContent=paused?'Seguir':'Pausa'}
+}
+document.addEventListener('touchstart',()=>{lastTouchAt=performance.now();unlockAudio()},{passive:true});
+document.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||e.pointerType==='pen'){lastTouchAt=performance.now();unlockAudio()}},{passive:true});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+document.addEventListener('dblclick',e=>{if(document.documentElement.classList.contains('touch'))e.preventDefault()});
 const T={s:null,last:null,moved:false,multi:false,area:false,pd:0,mid:null};
 const tpos=t=>{const r=stage.getBoundingClientRect();return [t.clientX-r.left,t.clientY-r.top]};
 const tdist=(a,b)=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
@@ -1555,7 +1662,7 @@ function handleTap(x,y){
   clickSelect(x,y,false);
 }
 stage.addEventListener('touchstart',e=>{
-  appEl.classList.add('touch'); pickExtra=.45; if(AC&&AC.state==='suspended')AC.resume();
+  lastTouchAt=performance.now(); appEl.classList.add('touch'); document.documentElement.classList.add('touch'); pickExtra=.45; unlockAudio();
   if(paused||over||e.target.closest('button'))return; e.preventDefault();
   if(e.touches.length===1){
     const [x,y]=tpos(e.touches[0]); T.s={x,y};T.last={x,y};T.moved=false;T.multi=false;
@@ -1587,13 +1694,28 @@ mini.addEventListener('touchstart',e=>{miniGo(e.touches[0]);e.preventDefault()},
 mini.addEventListener('touchmove',e=>{miniGo(e.touches[0]);e.preventDefault()},{passive:false});
 $('pok').addEventListener('click',confirmPlace); $('pno').addEventListener('click',stopPlacing);
 $('tools').addEventListener('click',e=>{
-  const b=e.target.closest('button'); if(!b||paused||over)return; const t=b.dataset.t;
+  const b=e.target.closest('button'); if(!b||over)return; const t=b.dataset.t;
+  if(t==='pause'){if($('intro').hidden){paused=!paused;syncPauseUi();toast(paused?'Pausado':'Retomado')}return}
+  if(paused)return;
   const combat=sel.filter(x=>x.team===0&&x.k==='u'&&x.type!=='harvester'&&!x.dead);
   if(t==='amove'){if(!combat.length){toast('Selecione unidades de combate');return}amoveMode=!amoveMode;if(amoveMode)toast('Toque no destino do ataque')}
   else if(t==='stop'){combat.forEach(u=>{u.order={type:'idle'};u.path=[]})}
   else if(t==='all'){setSel(ents.filter(o=>!o.dead&&o.team===0&&o.k==='u'&&o.type!=='harvester'))}
   else if(t==='area'){T.area=!T.area;b.classList.toggle('on',T.area);toast(T.area?'Arraste para selecionar uma área':'Arraste para mover a câmera')}
   else if(t==='home'){const h=ents.find(o=>!o.dead&&o.team===0&&o.type==='hq');if(h)target.set(h.x,0,h.z)}
+  else if(t==='cancel'){stopPlacing();cancelModes();amoveMode=false;T.area=false;document.querySelector('[data-t=area]')?.classList.remove('on');stage.style.cursor='';toast('Comando cancelado')}
+  else if(t==='zin'){camH=clamp(camH*.9,12,40);applyCam()}
+  else if(t==='zout'){camH=clamp(camH*1.1,12,40);applyCam()}
+});
+$('resumeBtn').addEventListener('click',()=>{paused=false;syncPauseUi();last=performance.now();toast('Retomado')});
+$('thintOk').addEventListener('click',()=>{$('thint').hidden=true});
+$('fsBtn').addEventListener('click',async()=>{
+  try{
+    const el=document.documentElement;
+    if(!document.fullscreenElement&&!document.webkitFullscreenElement) await (el.requestFullscreen||el.webkitRequestFullscreen||el.webkitRequestFullScreen).call(el);
+    else await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+  }catch(err){toast('Tela cheia indisponível neste navegador')}
+  setTimeout(resize,80);
 });
 
 
@@ -1773,7 +1895,7 @@ function updButtons(){
 let infoT=0;
 function updInfo(){
   const el=$('info'); sel=sel.filter(s=>!s.dead);
-  if(!sel.length){el.innerHTML='<b>Nenhuma seleção</b>Arraste para selecionar unidades.';return}
+  if(!sel.length){el.innerHTML=document.documentElement.classList.contains('touch')?'<b>Nenhuma seleção</b>Toque numa unidade. Arraste move a câmera.':'<b>Nenhuma seleção</b>Arraste para selecionar unidades.';return}
   if(sel.length>1){const c={};sel.forEach(s=>c[s.def.name]=(c[s.def.name]||0)+1);el.innerHTML=`<b>${sel.length} unidades</b>`+Object.entries(c).map(([k,v])=>`${v}× ${k}`).join('<br>');return}
   const e=sel[0]; let x=`<b style="color:${e.team?'var(--foe)':'var(--fg)'}">${e.def.name}${e.team?' (inimigo)':''}</b>Integridade ${Math.ceil(e.hp)} / ${e.max}`;
   x+=`<br>Armadura: ${ARM[e.def.armor||(e.k==='b'?'bld':'veh')]}`;
@@ -1843,7 +1965,7 @@ function frame(now){
   const sb=$('swBtn'); sb.hidden=!hasB(0,'pulse'); sb.classList.toggle('ready',sw.ready); sb.querySelector('.prog').style.width=(sw.ready?100:sw.t/sw.max*100)+'%'; $('swTxt').textContent=sw.ready?(sw.mode?'ESCOLHA O ALVO':'PRONTO'):Math.floor(sw.t/sw.max*100)+'%';
   $('repBtn').classList.toggle('on',repairMode); $('sellBtn').classList.toggle('on',sellMode);
   const ab=document.querySelector('[data-t=amove]'); if(ab)ab.classList.toggle('on',amoveMode);
-  fogT-=dt; if(fogT<=0){fogT=.25;updFog()}
+  fogT-=dt; if(fogT<=0){fogT=COARSE?.4:.25;updFog()}
   infoT-=dt; if(infoT<=0){infoT=.2;updInfo()}
   acc-=dt; if(acc<=0){acc=.15;drawMini()}
 }
@@ -1859,6 +1981,8 @@ function setup(){
   target.set(t2w(46.5),0,t2w(46.5)); updFog();
 }
 resize(); window.addEventListener('resize',resize); new ResizeObserver(resize).observe(stage);
+window.addEventListener('orientationchange',()=>setTimeout(resize,120));
+if(window.visualViewport){visualViewport.addEventListener('resize',resize);visualViewport.addEventListener('scroll',resize)}
 document.querySelectorAll('#diff button').forEach(b=>b.addEventListener('click',()=>{diff=DIFF[b.dataset.d];document.querySelectorAll('#diff button').forEach(x=>x.classList.toggle('on',x===b))}));
 let FAC=0;
 // modelos externos (Tripo ou outro): substituem o desenho padrão do objeto
@@ -1893,11 +2017,11 @@ function applyFaction(){ // o jogador é sempre o time 0; o exército escolhido 
   setTab('struct');
 }
 document.querySelectorAll('.fac').forEach(b=>b.addEventListener('click',()=>{FAC=+b.dataset.f;document.querySelectorAll('.fac').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-checked',x===b)})}));
-$('start').addEventListener('click',()=>{applyFaction();buildMap();setup();cash[1]=diff.cash;ai.size=diff.size;audioInit();$('intro').hidden=true;paused=false;last=performance.now()});
+$('start').addEventListener('click',()=>{applyFaction();buildMap();setup();cash[1]=diff.cash;ai.size=diff.size;unlockAudio();$('intro').hidden=true;paused=false;last=performance.now();syncPauseUi();if(document.documentElement.classList.contains('touch'))$('thint').hidden=false});
 document.querySelectorAll('.map').forEach(b=>b.addEventListener('click',()=>{MAP=b.dataset.m;document.querySelectorAll('.map').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-checked',x===b)})}));
 let wasPaused=false;
-$('menuBtn').addEventListener('click',()=>{if(over){location.reload();return}if($('quit').hidden){wasPaused=paused;paused=true;$('quit').hidden=false}});
-$('qNo').addEventListener('click',()=>{$('quit').hidden=true;paused=wasPaused;last=performance.now()});
+$('menuBtn').addEventListener('click',()=>{if(over){location.reload();return}if($('quit').hidden){wasPaused=paused;paused=true;$('quit').hidden=false;syncPauseUi()}});
+$('qNo').addEventListener('click',()=>{$('quit').hidden=true;paused=wasPaused;last=performance.now();syncPauseUi()});
 $('qYes').addEventListener('click',()=>location.reload());
 document.querySelectorAll('#rot button').forEach(b=>{['mousedown','mouseup','touchstart','touchend'].forEach(ev=>b.addEventListener(ev,e=>e.stopPropagation()));
   b.addEventListener('click',()=>{rotateBy(+b.dataset.r);b.blur()})});
