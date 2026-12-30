@@ -424,7 +424,20 @@ function applyCam(){
 scene.add(new THREE.HemisphereLight(0xffc4a6,0x4a160c,.38));
 const sun=new THREE.DirectionalLight(0xffd4b4,.86); sun.position.set(-26,46,16); sun.castShadow=true;
 sun.shadow.mapSize.set(COARSE?1024:2048,COARSE?1024:2048); const sc=sun.shadow.camera; sc.left=-46;sc.right=46;sc.top=46;sc.bottom=-46;sc.near=1;sc.far=140; sun.shadow.bias=-.00045; sun.shadow.normalBias=.03; sun.shadow.radius=COARSE?1:2.2;
-scene.add(sun);
+scene.add(sun); scene.add(sun.target);
+const _frustum=new THREE.Frustum(), _proj=new THREE.Matrix4(), _sph=new THREE.Sphere();
+let frustumReady=false;
+function refreshFrustum(){
+  cam.updateMatrixWorld();
+  _proj.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+  _frustum.setFromProjectionMatrix(_proj); frustumReady=true;
+}
+function inView(x,y,z,r){if(!frustumReady)return true; _sph.center.set(x,y,z); _sph.radius=r; return _frustum.intersectsSphere(_sph)}
+function fitShadowCam(){
+  sun.position.set(target.x-26,46,target.z+16); sun.target.position.set(target.x,0,target.z); sun.target.updateMatrixWorld();
+  const ext=Math.min(46, camH*(W/Math.max(H,1))*.72+10);
+  sc.left=-ext; sc.right=ext; sc.top=ext; sc.bottom=-ext; sc.updateProjectionMatrix();
+}
 const rim=new THREE.DirectionalLight(0x6eb4e0,.3); rim.position.set(28,22,-24); scene.add(rim);
 const lavaLite=new THREE.PointLight(0xff6a22,0,26,2); lavaLite.position.set(0,2.8,0); scene.add(lavaLite);
 const lavaLite2=new THREE.PointLight(0xff3c12,0,20,2); lavaLite2.position.set(-11,2.2,11); scene.add(lavaLite2);
@@ -1061,7 +1074,7 @@ const VENT_GEO=mergeGeos([
 const VENT_FLAME=new THREE.SphereGeometry(.05,10,8); VENT_FLAME.translate(0,1.02,0);
 function makeBatch(geo,material,cap){
   const mesh=new THREE.InstancedMesh(geo,material,Math.max(1,cap));
-  mesh.castShadow=true; mesh.receiveShadow=true; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.castShadow=true; mesh.receiveShadow=true; mesh.frustumCulled=false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.count=0; scene.add(mesh);
   const batch={mesh,items:[],cap:Math.max(1,cap)}; decorBatches.push(batch); return batch;
 }
@@ -1072,7 +1085,7 @@ function writeInst(batch,idx,it){
 }
 function flushBatch(batch){
   if(!batch||!batch.mesh)return; let n=0;
-  for(const it of batch.items){if(it.dead||!it.on||it.s<=0)continue; writeInst(batch,n,it); n++}
+  for(const it of batch.items){if(it.dead||!it.on||it.s<=0)continue; if(typeof _frustum!=='undefined'&&!inView(it.x,it.y+1,it.z,2.4))continue; writeInst(batch,n,it); n++}
   batch.mesh.count=n; batch.mesh.instanceMatrix.needsUpdate=true;
 }
 function pushInst(batch,it){
@@ -2331,15 +2344,15 @@ function frame(now){
     if(mx2||my){target.addScaledVector(rightV,mx2*sp);target.addScaledVector(fwdV,my*sp);clampT()}
   }
   if(!paused&&!over){if(NET.on&&NET.role==='guest')guestFrame(dt);else tick(dt)}
-  applyCam();
+  applyCam(); refreshFrustum(); fitShadowCam();
   for(const e of ents){
     if(e.dead)continue; const m=e.mesh;
-    if(e.k==='u'){e.y=hgt(e.x,e.z)+(e.def.air?2.3:0);m.position.set(e.x,e.y,e.z);m.rotation.y=e.ang;animUnit(e,m,dt);if(m.userData.head)m.userData.head.rotation.y=(e.aim!==undefined?e.aim-e.ang:0);if(m.userData.rotor)m.userData.rotor.rotation.y+=dt*25;if(m.userData.prop)m.userData.prop.rotation.z+=dt*40}else if(m.userData.spin)m.userData.spin.rotation.y+=dt*1.2
+    if(e.k==='u'){e.y=hgt(e.x,e.z)+(e.def.air?2.3:0);m.position.set(e.x,e.y,e.z);m.rotation.y=e.ang;if(inView(e.x,e.y+.6,e.z,2.2)){animUnit(e,m,dt);if(m.userData.head)m.userData.head.rotation.y=(e.aim!==undefined?e.aim-e.ang:0);if(m.userData.rotor)m.userData.rotor.rotation.y+=dt*25;if(m.userData.prop)m.userData.prop.rotation.z+=dt*40}}else if(m.userData.spin&&inView(e.x,e.y+1,e.z,3))m.userData.spin.rotation.y+=dt*1.2
   }
   updAudioDyn(dt);
   {const bl=Math.sin(now/230)>0;MT.lampR.emissiveIntensity=bl?1.4:.1;MT.lampG.emissiveIntensity=bl?.1:1.2;MT.lampA.emissiveIntensity=Math.sin(now/400)>.3?1.2:.2}
   if(MAP==='inferno'){const pulse=.5+.5*Math.sin(now/680); ground.material.emissiveIntensity=.78+.34*pulse; setLavaLights(pulse)}
-  if($('intro').hidden){R.render(scene,cam); drawOv();}
+  if($('intro').hidden){refreshFrustum(); syncDecorFog(); R.render(scene,cam); drawOv();}
   cashShown+=(cash[ME]-cashShown)*Math.min(1,dt*10); $('cash').textContent=Math.round(cashShown).toLocaleString('pt-BR');
   $('ucount').textContent=ents.filter(e=>e.team===ME&&e.k==='u').length;
   if($('netCode'))$('netCode').textContent=NET.code||'—';
