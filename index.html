@@ -1251,7 +1251,7 @@ buildDecorInstances();
 /* ---------- entidades ---------- */
 let nextId=1; let ents=[]; const cash=[2500,3500];
 let ME=0; const mine=e=>e&&e.team===ME, foeOf=t=>1-t;
-const NET={on:false,role:null,code:'',peer:null,conn:null,ready:false,started:false,snapT:0,lastSnap:0,guestFac:0,hostFac:0,guestMap:null,ping:0,seq:0,lastSeq:0,snapQ:[],lastSnapAt:0,guestAckAt:0,resyncAt:0,ackAt:0,needFull:false,dropSnaps:false,stall:false,fullOreAt:0};
+const NET={on:false,role:null,code:'',peer:null,conn:null,ready:false,started:false,snapT:0,lastSnap:0,guestFac:0,hostFac:0,guestMap:null,ping:0,seq:0,lastSeq:0,snapQ:[],lastSnapAt:0,lastHostAt:0,guestAckAt:0,resyncAt:0,ackAt:0,needFull:false,dropSnaps:false,stall:false,fullOreAt:0,resyncNow:false,chunkSeq:0,chunkRx:null,reAt:0,reconnecting:false,graceAt:0,lastClose:''};
 let constructs=[null,null];
 const FACN=[0,1];
 
@@ -1651,6 +1651,7 @@ window.EMShot=EMShot;
 
 function addUnit(type,team,x,z){
   const d=DEF[type];
+  if(d&&d.creature&&!campaignOn)return null;
   const e={id:nextId++,type,def:d,team,k:'u',hp:d.hp,max:d.hp,x,z,path:[],order:{type:'idle'},cd:0,repath:0,scan:0,ang:team===MUT_TEAM?Math.random()*6.28:team?Math.PI*.75:-Math.PI*.25,rad:d.r,dead:false,hit:0,h:{state:'find',load:0,t:0,wait:0}};
   if(d.creature){e.burrowed=type==='worm';e.mutSt=type==='worm'?'under':'wander';e.emT=0;e.huntT=0;e.wanderT=0;e.dest=null}
   e.y=hgt(x,z); e.mesh=d.creature?buildCreature(type):d.hero?makeHeroMesh(type,team):useModel(buildMesh(type,team),type,team); if(!d.air)addContact(e.mesh,d.creature?(type==='worm'?2.2:2.5):d.r*3.4,d.creature?(type==='worm'?2.8:2.5):d.r*3.4); e.mesh.position.set(x,e.y,z); e.mesh.userData.ent=e; if(e.burrowed)e.mesh.visible=false; scene.add(e.mesh); ents.push(e);
@@ -2880,6 +2881,7 @@ function frameInner(now){
   }
   if(!paused&&!over){if(NET.on&&NET.role==='guest')guestFrame(dt);else tick(dt)}
   if(NET.on&&NET.role==='guest')watchGuestLink();
+  if(NET.on&&NET.role==='host')watchHostLink();
   applyCam(); refreshFrustum(); fitShadowCam();
   if(placing&&mouse.in)updateGhost(mouse.x,mouse.y);
   for(const e of ents){
@@ -2964,7 +2966,7 @@ function nestTile(tx,ty){
   return nearestFree(tx,ty,8);
 }
 function setupNests(){
-  clearNests(); if(!creaturesActive())return;
+  clearNests(); if(!campaignOn||!creaturesActive())return;
   for(const [tx,ty] of [[31,19],[19,31],[45,33],[33,45]]){
     const t=nestTile(tx,ty); if(!t)continue;
     const x=t2w(t[0]), z=t2w(t[1]), m=nestMesh();
@@ -3007,8 +3009,8 @@ function randGround(){
   }
   return {x:0,z:0};
 }
-function spawnSpiderAt(x,z){return addUnit('spider',MUT_TEAM,x,z)}
-function spawnWormAt(x,z){const e=addUnit('worm',MUT_TEAM,x,z); burstDirt(x,z); dropScar(x,z,e.ang); return e}
+function spawnSpiderAt(x,z){if(!campaignOn)return null; return addUnit('spider',MUT_TEAM,x,z)}
+function spawnWormAt(x,z){if(!campaignOn)return null; const e=addUnit('worm',MUT_TEAM,x,z); if(!e)return null; burstDirt(x,z); dropScar(x,z,e.ang); return e}
 function spawnSpider(){
   if(!nests.length)return null;
   const n=nests[Math.floor(Math.random()*nests.length)];
@@ -3145,7 +3147,7 @@ function updWormTrails(dt){
   wormTrail.scars=wormTrail.scars.filter(s=>!s.dead);
 }
 function updMutants(dt){
-  if(!creaturesActive()||over)return;
+  if(!campaignOn||!creaturesActive()||over)return;
   if(time<MUT_GRACE)return;
   if(!mutAnnounced){mutAnnounced=true;toast('Criaturas radioativas despertaram');sfx('alert')}
   mutSpawnT-=dt; if(mutSpawnT>0)return;
@@ -3266,22 +3268,101 @@ const ICE={iceServers:[
 const MQTT_URLS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
 const ROOM_TOPIC='commandoom/v1/rooms/';
 const LOBBY={client:null, rooms:new Map(), pubT:null, urlI:0};
-function netSend(m){if(!NET.conn||!NET.conn.open)return false; try{NET.conn.send(m);return true}catch(e){NET.needFull=true;return false}}
+function netSend(m){if(!NET.conn||!NET.conn.open)return false; try{NET.conn.send(m);return true}catch(e){NET.needFull=true;console.warn('[net] send failed', e&&e.message||e); return false}}
+function linkDiag(conn){
+  const pc=conn&&conn.peerConnection;
+  const dc=conn&&conn.dataChannel;
+  return {ice:pc&&pc.iceConnectionState||null, pc:pc&&pc.connectionState||null, sig:pc&&pc.signalingState||null, dc:dc&&dc.readyState||null, peer:NET.peer&&NET.peer.disconnected?'signaling-disconnected':'signaling-ok'};
+}
+function logNetClose(kind, conn, extra){
+  const d=linkDiag(conn||NET.conn);
+  NET.lastClose=kind+(d.ice?' ice='+d.ice:'')+(d.dc?' dc='+d.dc:'')+(extra?' '+extra:'');
+  console.warn('[net] close', NET.role||'?', kind, JSON.stringify(d), extra?String(extra):'');
+}
+function beginLinkGrace(reason){
+  if(!NET.on||!NET.started||over)return;
+  if(!NET.graceAt)NET.graceAt=performance.now();
+  NET.reconnecting=true;
+  setStall(true, reason|| (NET.role==='host'?'Convidado desconectou. Aguardando reconexão…':'Conexão caiu. Reconectando à sala…'));
+}
+function chanBuf(){const dc=NET.conn&&NET.conn.dataChannel; return dc?dc.bufferedAmount||0:0}
+function armBufLow(){
+  const dc=NET.conn&&NET.conn.dataChannel; if(!dc||dc.__cdBuf)return;
+  dc.__cdBuf=1;
+  try{dc.bufferedAmountLowThreshold=8192}catch(e){}
+  dc.addEventListener('bufferedamountlow',()=>{if(NET.role==='host'&&NET.started&&!over)hostBroadcast(1)});
+}
+const SNAP_CHUNK=10000;
+function sendSnapMsg(payload){
+  let raw='';
+  try{raw=JSON.stringify(payload)}catch(e){NET.needFull=true;return false}
+  if(raw.length<=SNAP_CHUNK)return netSend(payload);
+  const id=(NET.chunkSeq||0)+1; NET.chunkSeq=id;
+  const n=Math.ceil(raw.length/SNAP_CHUNK);
+  for(let i=0;i<n;i++){
+    if(!netSend({k:'snapc',id,i,n,p:raw.slice(i*SNAP_CHUNK,(i+1)*SNAP_CHUNK)}))return false;
+  }
+  return true;
+}
 function setStall(on,msg){const el=$('netStall'); if(!el)return; el.hidden=!on; if(msg)el.textContent=msg; NET.stall=!!on}
+function noteHost(){NET.lastHostAt=performance.now()}
 function requestResync(){
   const now=performance.now();
-  if(NET.resyncAt&&now-NET.resyncAt<1200)return;
+  if(NET.resyncAt&&now-NET.resyncAt<800)return;
   NET.resyncAt=now;
   setStall(true,'Reconectando… pedindo o estado da partida.');
-  netSend({k:'resync'});
+  if(!netSend({k:'resync'}))tryGuestReconnect();
+}
+function tryGuestReconnect(){
+  if(NET.role!=='guest'||!NET.started||over)return;
+  if(NET.conn&&NET.conn.open)return;
+  const now=performance.now();
+  const pc=NET.conn&&NET.conn.peerConnection;
+  const ice=pc&&pc.iceConnectionState;
+  if(NET.conn&&!NET.conn.open&&(ice==='new'||ice==='checking'||ice==='connected'||!ice)&&NET.reAt&&now-NET.reAt<50000)return;
+  if(NET.reAt&&now-NET.reAt<25000)return;
+  NET.reAt=now; NET.reconnecting=true;
+  beginLinkGrace('Reconectando à sala…');
+  console.warn('[net] guest reconnect attempt', JSON.stringify(linkDiag(NET.conn)));
+  const code=NET.code;
+  try{if(NET.conn)NET.conn.close()}catch(e){}
+  try{if(NET.peer&&!NET.peer.destroyed)NET.peer.destroy()}catch(e){}
+  NET.conn=null; NET.peer=null;
+  setTimeout(()=>{
+    if(!NET.started||over||NET.role!=='guest'||(NET.conn&&NET.conn.open))return;
+    const peer=new Peer(peerOpts());
+    bindPeer(peer);
+    peer.on('open',()=>connectHost(code));
+    peer.on('error',err=>{ console.warn('[net] guest peer error during reconnect', err&&err.type||err); });
+  },700);
 }
 function watchGuestLink(){
   if(!NET.started||over||NET.role!=='guest')return;
   const now=performance.now();
+  const hostAt=NET.lastHostAt||NET.lastSnapAt||0;
+  const silence=hostAt?now-hostAt:0;
   if(NET.lastSnapAt&&now-NET.lastSnapAt>2200)requestResync();
-  if(NET.lastSnapAt&&now-NET.lastSnapAt>14000){setStall(true,'Sem resposta do anfitrião.'); netDrop('A partida parou de receber o estado do anfitrião.'); return}
-  if(NET.lastSnapAt&&now-NET.lastSnapAt<1600&&NET.stall)setStall(false);
+  if((!NET.conn||!NET.conn.open||silence>8000)&&silence>2500)tryGuestReconnect();
+  if(NET.graceAt&&now-NET.graceAt>120000&&(!NET.conn||!NET.conn.open)){setStall(true,'Sem resposta do anfitrião.'); netDrop('A partida parou de receber o estado do anfitrião.'); return}
+  if(!NET.graceAt&&silence>60000){setStall(true,'Sem resposta do anfitrião.'); netDrop('A partida parou de receber o estado do anfitrião.'); return}
+  if(NET.lastSnapAt&&now-NET.lastSnapAt<1600&&NET.stall&&NET.conn&&NET.conn.open){setStall(false); NET.reconnecting=false; NET.graceAt=0}
   if(now-(NET.ackAt||0)>1000){NET.ackAt=now; netSend({k:'ack',seq:NET.lastSeq||0})}
+}
+function watchHostLink(){
+  if(!NET.started||over||NET.role!=='host')return;
+  const now=performance.now();
+  const open=!!(NET.conn&&NET.conn.open);
+  const ackAge=NET.guestAckAt?now-NET.guestAckAt:0;
+  if(!open){
+    beginLinkGrace('Convidado desconectou. Aguardando reconexão…');
+    keepPeerAlive();
+    if(NET.graceAt&&now-NET.graceAt>120000){netDrop('O convidado não voltou à sala.');}
+    return;
+  }
+  if(NET.graceAt&&NET.conn&&NET.conn.open)NET.graceAt=0;
+  const sendAge=NET.lastSnap?now-NET.lastSnap:0;
+  if(NET.resyncNow||ackAge>4000||sendAge>2500)setStall(true,NET.resyncNow||sendAge>2500?'Convidado pedindo o estado da partida…':'Convidado reconectando…');
+  else if(NET.stall&&ackAge&&ackAge<1800&&sendAge<1600)setStall(false);
 }
 function drainGuestSnaps(){
   const q=NET.snapQ; if(!q||!q.length)return;
@@ -3293,12 +3374,23 @@ function drainGuestSnaps(){
     applySnap(last,{skipOre:true});
     NET.lastSeq=last.seq||NET.lastSeq;
     NET.lastSnapAt=performance.now();
-    if(NET.stall)setStall(false);
+    noteHost();
+    if(NET.stall&&NET.conn&&NET.conn.open){setStall(false); NET.reconnecting=false; NET.graceAt=0}
   }catch(err){
     console.error(err);
     NET.needFull=true;
     requestResync();
   }
+}
+function takeSnapChunk(m){
+  noteHost();
+  if(!NET.chunkRx||NET.chunkRx.id!==m.id)NET.chunkRx={id:m.id,n:m.n|0,got:0,parts:new Array(m.n|0)};
+  const rx=NET.chunkRx;
+  if(m.i>=0&&m.i<rx.n&&rx.parts[m.i]==null){rx.parts[m.i]=m.p; rx.got++}
+  if(rx.got<rx.n)return;
+  NET.chunkRx=null;
+  try{onNetMsg(JSON.parse(rx.parts.join('')))}
+  catch(err){console.error(err); requestResync()}
 }
 function makeCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=A[Math.floor(Math.random()*A.length)];return s}
 function normCode(v){return String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'')}
@@ -3325,8 +3417,9 @@ window.addEventListener('focus', keepPeerAlive);
 window.addEventListener('pageshow', keepPeerAlive);
 function bindPeer(peer){
   NET.peer=peer;
-  peer.on('disconnected', ()=>{ setTimeout(keepPeerAlive, 400); });
-  peer.on('close', ()=>{});
+  peer.on('disconnected', ()=>{ console.warn('[net] peer signaling disconnected', NET.role||'?'); setTimeout(keepPeerAlive, 400); });
+  peer.on('close', ()=>{ console.warn('[net] peer closed', NET.role||'?'); });
+  peer.on('error', err=>{ console.warn('[net] peer error', NET.role||'?', err&&err.type||err); });
 }
 function sendJoin(){ if(NET.role==='guest') netSend({k:'join', fac:FAC}); }
 function bindConn(conn){
@@ -3338,7 +3431,16 @@ function bindConn(conn){
     opened=true;
     if(NET.role==='host'){
       netSend({k:'hello', map:MAP, fac:FAC, code:NET.code, creatures:creaturesActive()?1:0, campaign:campaignOn?1:0});
-      setMpStatus('mpStatus','Oponente conectado. Combinando a partida…');
+      if(NET.started){
+        NET.needFull=true; NET.resyncNow=true; NET.lastSnap=0; NET.graceAt=0;
+        setStall(true,'Convidado reconectado. Enviando o estado…');
+        hostBroadcast(1);
+      }else setMpStatus('mpStatus','Oponente conectado. Combinando a partida…');
+    }else if(NET.started){
+      NET.graceAt=0;
+      netSend({k:'rejoin', fac:FAC});
+      requestResync();
+      setStall(true,'Reconectado. Pedindo o estado da partida.');
     }else{
       sendJoin();
       setMpStatus('mpJoinStatus','Conectado. Aguardando o início…');
@@ -3349,8 +3451,35 @@ function bindConn(conn){
   conn.on('open', onOpen);
   if(conn.open) onOpen();
   conn.on('data', onNet);
-  conn.on('close', ()=>{ if(!NET.started) setMpStatus(NET.role==='host'?'mpStatus':'mpJoinStatus','A conexão caiu. Tentando de novo…'); else netDrop('O oponente desconectou.'); });
-  conn.on('error', ()=>{ if(NET.started) netDrop('A conexão com o oponente falhou.'); });
+  conn.on('close', ()=>{
+    if(NET.conn!==conn)return;
+    logNetClose('channel-close', conn);
+    if(!NET.started){ setMpStatus(NET.role==='host'?'mpStatus':'mpJoinStatus','A conexão caiu. Tentando de novo…'); return; }
+    if(over)return;
+    beginLinkGrace(NET.role==='host'?'Convidado desconectou. Aguardando reconexão…':'Conexão caiu. Reconectando à sala…');
+    if(NET.role==='guest')tryGuestReconnect();
+    else keepPeerAlive();
+  });
+  conn.on('error', err=>{
+    logNetClose('channel-error', conn, err&&err.message||err);
+    if(!NET.started)return;
+    if(over)return;
+    beginLinkGrace(NET.role==='host'?'Falha com o convidado. Aguardando reconexão…':'Falha na conexão. Tentando de novo…');
+    if(NET.role==='guest')tryGuestReconnect();
+    else keepPeerAlive();
+  });
+  const pc=conn.peerConnection;
+  if(pc&&!pc.__cdIce){
+    pc.__cdIce=1;
+    pc.addEventListener('iceconnectionstatechange',()=>{
+      const st=pc.iceConnectionState;
+      if(st==='failed'||st==='disconnected'||st==='closed') logNetClose('ice-'+st, conn);
+      if((st==='failed'||st==='closed')&&NET.started&&!over){
+        beginLinkGrace(NET.role==='host'?'Convidado desconectou. Aguardando reconexão…':'Conexão caiu. Reconectando à sala…');
+        if(NET.role==='guest')tryGuestReconnect();
+      }
+    });
+  }
 }
 function netDrop(msg){
   if(!NET.on||over)return;
@@ -3375,11 +3504,17 @@ function createRoom(attempt=0){
     setMpStatus('mpStatus','Aguardando oponente… envie o código ou o link.');
     lobbyPublish(true);
   });
-  peer.on('connection', conn=>{ if(NET.conn && NET.conn.open && NET.conn!==conn){ conn.close(); return } bindConn(conn); });
+  peer.on('connection', conn=>{
+    if(NET.started && NET.conn && NET.conn!==conn){ try{NET.conn.close()}catch(e){} bindConn(conn); return; }
+    if(NET.conn && NET.conn.open && NET.conn!==conn){ conn.close(); return; }
+    bindConn(conn);
+  });
   peer.on('error', err=>{
     const t=err&&err.type;
     if(t==='unavailable-id' && attempt<6){ NET.code=''; createRoom(attempt+1); return; }
     if(t==='network' || t==='socket-closed' || t==='socket-error' || t==='disconnected'){
+      console.warn('[net] host signaling error', t);
+      if(NET.started){ beginLinkGrace('Sinal do anfitrião caiu. Reabrindo a sala…'); keepPeerAlive(); return; }
       setMpStatus('mpStatus','Sinal caiu. Reabrindo a sala…');
       setTimeout(()=>{ if(NET.role==='host' && !NET.started) createRoom(attempt); }, 700);
       return;
@@ -3400,7 +3535,7 @@ function joinRoom(forced){
   peer.on('open', ()=>connectHost(code));
   peer.on('error', err=>{
     const t=err&&err.type;
-    if(NET.started) return;
+    if(NET.started){ console.warn('[net] guest signaling error', t); beginLinkGrace('Sinal caiu. Reconectando à sala…'); tryGuestReconnect(); return; }
     if(t==='peer-unavailable' || t==='network' || t==='socket-closed' || t==='socket-error' || t==='disconnected'){
       NET.joinTries++;
       if(NET.joinTries<=12){
@@ -3495,7 +3630,7 @@ function startNetMatch(map,fac0,fac1){
   document.querySelectorAll('.map').forEach(x=>{const on=x.dataset.m===MAP;x.classList.toggle('on',on);x.setAttribute('aria-checked',on)});
   beginMatch();
   if(NET.role==='host'){netSend({k:'start',map,fac0,fac1,creatures:creaturesActive()?1:0,campaign:campaignOn?1:0});NET.lastSnap=0;NET.needFull=true;hostBroadcast(1)}
-  else{NET.lastSnapAt=performance.now(); if(NET.pendingSnap){try{applySnap(NET.pendingSnap)}catch(err){console.error(err); requestResync()}}}
+  else{NET.lastSnapAt=performance.now(); NET.lastHostAt=NET.lastSnapAt; if(NET.pendingSnap){try{applySnap(NET.pendingSnap)}catch(err){console.error(err); requestResync()}}}
 }
 function onNet(m){
   try{ onNetMsg(m); }
@@ -3503,23 +3638,32 @@ function onNet(m){
 }
 function onNetMsg(m){
   if(!m||!m.k)return;
+  if(NET.role==='guest')noteHost();
   if(m.k==='hello'&&NET.role==='guest'){
     NET.hostFac=m.fac; MAP=m.map||MAP;
     if(m.campaign!==undefined)campaignOn=!!m.campaign;
     if(m.creatures!==undefined)creaturesOn=!!m.creatures&&campaignOn;
     syncCreatureUi();
+    if(NET.started){ requestResync(); return; }
     sendJoin();
     setMpStatus('mpJoinStatus','Sala encontrada. Aguardando o início…');
     return;
   }
-  if(m.k==='join'&&NET.role==='host'){
-    NET.guestFac=m.fac|0;
-    setMpStatus('mpStatus','Oponente pronto. Iniciando…');
-    startNetMatch(MAP,FAC,NET.guestFac);
+  if((m.k==='join'||m.k==='rejoin')&&NET.role==='host'){
+    if(m.fac!==undefined)NET.guestFac=m.fac|0;
+    if(!NET.started){
+      setMpStatus('mpStatus','Oponente pronto. Iniciando…');
+      startNetMatch(MAP,FAC,NET.guestFac);
+      return;
+    }
+    NET.needFull=true; NET.resyncNow=true; NET.lastSnap=0;
+    setStall(true,'Convidado reconectado. Enviando o estado…');
+    hostBroadcast(1);
     return;
   }
   if(m.k==='start'&&NET.role==='guest'){if(m.campaign!==undefined)campaignOn=!!m.campaign; if(m.creatures!==undefined)creaturesOn=!!m.creatures&&campaignOn; syncCreatureUi(); startNetMatch(m.map,m.fac0,m.fac1);return}
   if(m.k==='cmd'&&NET.role==='host'){applyHostCmd(1,m.p);return}
+  if(m.k==='snapc'&&NET.role==='guest'){takeSnapChunk(m);return}
   if(m.k==='snap'&&NET.role==='guest'){
     NET.pendingSnap=m;
     if(!NET.started||NET.dropSnaps)return;
@@ -3527,8 +3671,13 @@ function onNetMsg(m){
     if(NET.snapQ.length>8){NET.snapQ=NET.snapQ.slice(-1); requestResync()}
     return;
   }
-  if(m.k==='ack'&&NET.role==='host'){NET.guestAckAt=performance.now(); NET.guestSeq=m.seq||0; return}
-  if(m.k==='resync'&&NET.role==='host'){NET.needFull=true; NET.lastSnap=0; hostBroadcast(1); return}
+  if(m.k==='ack'&&NET.role==='host'){NET.guestAckAt=performance.now(); NET.guestSeq=m.seq||0; if(NET.stall&&NET.lastSnap&&performance.now()-NET.lastSnap<1600&&NET.guestSeq&&NET.seq&&NET.guestSeq>=NET.seq-1)setStall(false); return}
+  if(m.k==='resync'&&NET.role==='host'){
+    NET.needFull=true; NET.resyncNow=true; NET.lastSnap=0;
+    setStall(true,'Convidado pedindo o estado da partida…');
+    hostBroadcast(1);
+    return;
+  }
   if(m.k==='bye'){netDrop('O oponente saiu da partida.')}
 }
 function packEnt(e){
@@ -3541,12 +3690,18 @@ function packEnt(e){
   return o;
 }
 function hostBroadcast(dt){
+  if(!NET.conn||!NET.conn.open)return;
+  armBufLow();
   const now=performance.now();
-  if(NET.guestAckAt&&now-NET.guestAckAt>3500)NET.needFull=true;
-  const dc=NET.conn&&NET.conn.dataChannel;
-  if(dc&&dc.bufferedAmount>32768){NET.needFull=true; return}
-  if(NET.lastSnap&&now-NET.lastSnap<120&&!NET.needFull)return;
-  const full=NET.needFull||!NET.lastSnap||!NET.lastOre||NET.lastOre.length!==N*N||now-(NET.fullOreAt||0)>2500;
+  if(NET.guestAckAt&&now-NET.guestAckAt>3500){
+    NET.needFull=true;
+    if(NET.started)setStall(true,'Convidado sem atualização. Reenviando o estado…');
+  }
+  const buf=chanBuf();
+  if(buf>24000&&!NET.resyncNow){NET.needFull=true; return}
+  if(buf>120000){NET.needFull=true; return}
+  if(NET.lastSnap&&now-NET.lastSnap<120&&!NET.needFull&&!NET.resyncNow)return;
+  const full=NET.needFull||NET.resyncNow||!NET.lastSnap||!NET.lastOre||NET.lastOre.length!==N*N||now-(NET.fullOreAt||0)>2500;
   let nextOre, orePayload;
   if(full){
     nextOre=Int16Array.from(ore,v=>Math.round(v));
@@ -3557,25 +3712,28 @@ function hostBroadcast(dt){
     for(let i=0;i<N*N;i++){const v=Math.round(ore[i]);if(v!==nextOre[i]){nextOre[i]=v;d.push(i,v)}}
     orePayload=d.length?{oreD:d}:{};
   }
-  const shots=NET.shots||[];
+  const shots=(NET.shots||[]).slice(-24);
   const seq=(NET.seq||0)+1;
-  const ok=netSend({k:'snap',seq,time,cash:[cash[0],cash[1]],cons:constructs.map(c=>c?{type:c.type,t:c.t,done:!!c.done}:null),
+  const live=ents.filter(e=>!e.dead&&(campaignOn||!(e.def&&e.def.creature)));
+  const ok=sendSnapMsg({k:'snap',seq,time,cash:[cash[0],cash[1]],cons:constructs.map(c=>c?{type:c.type,t:c.t,done:!!c.done}:null),
     ...(shots.length?{sh:shots}:{}),
-    ...orePayload,ents:ents.filter(e=>!e.dead).map(packEnt),
+    ...orePayload,ents:live.map(packEnt),
     nades:heroNades.map(n=>({x:Math.round(n.x*100)/100,z:Math.round(n.z*100)/100,y:Math.round(n.y*100)/100})),
     crates:crates.filter(c=>!c.got).map(c=>({x:c.x,z:c.z,i:c.i})),
     storm:storm.on?1:0,sw:sws.map(s=>({t:s.t,ready:!!s.ready})),over:over?1:0});
   if(!ok){NET.needFull=true; return}
   NET.shots=[]; NET.lastOre=nextOre; NET.lastSnap=now; NET.seq=seq;
   if(full){NET.needFull=false; NET.fullOreAt=now}
+  if(NET.resyncNow)NET.resyncNow=false;
 }
 function spawnSnapEnt(d){
+  if((d.type==='spider'||d.type==='worm')&&!campaignOn)return null;
   let e;
   if(d.k==='b'){
     e=addBuilding(d.type,d.team,d.tx,d.ty,d.age>=1);
     e.id=d.id;
   }else{
-    e=addUnit(d.type,d.team,d.x,d.z); e.id=d.id;
+    e=addUnit(d.type,d.team,d.x,d.z); if(!e)return null; e.id=d.id;
   }
   nextId=Math.max(nextId,d.id+1);
   return e;
@@ -3600,10 +3758,12 @@ function applySnap(s,opt){
   const byId=new Map(ents.map(x=>[x.id,x]));
   const seen=new Set();
   for(const d of s.ents){
+    if((d.type==='spider'||d.type==='worm')&&!campaignOn)continue;
     seen.add(d.id);
     let e=byId.get(d.id);
     if(e&&(e.type!==d.type||e.team!==d.team||e.k!==d.k)){scene.remove(e.mesh);if(e.k==='b'){for(let y=e.ty;y<e.ty+e.h;y++)for(let x=e.tx;x<e.tx+e.w;x++)occ[idx(x,y)]=null}e.dead=true;e=null}
     if(!e){try{e=spawnSnapEnt(d)}catch(err){console.error(err); continue}}
+    if(!e)continue;
     e.hp=d.hp; e.max=d.max; e.ang=d.ang; e.rank=d.rank||0; e.kills=d.kills||0; e.age=d.age;
     e.nx=d.x; e.nz=d.z;
     if(e.k==='u'&&e.nx!==undefined&&Math.hypot(e.x-e.nx,e.z-e.nz)>4){e.x=e.nx;e.z=e.nz}
@@ -3670,25 +3830,25 @@ const greyProps=[];
 function buildGrey(){
   const g=new THREE.Group();
   for(const s of [-1,1]){
-    const leg=new THREE.Group(); leg.position.set(s*.038,.46,0);
-    leg.add(CYL(.016,.24,GREYD,0,-.24,0,6));
-    leg.add(CYL(.013,.22,GREYSK,0,-.46,0,6));
-    const foot=SPH(.026,GREYD,s*.004,-.57,.02); foot.scale.set(1,.55,1.35); leg.add(foot);
+    const leg=new THREE.Group(); leg.position.set(s*.046,.46,0);
+    leg.add(CYL(.022,.24,GREYD,0,-.24,0,6));
+    leg.add(CYL(.018,.22,GREYSK,0,-.46,0,6));
+    const foot=SPH(.036,GREYD,s*.004,-.57,.02); foot.scale.set(1,.55,1.35); leg.add(foot);
     g.add(leg);
   }
-  const hip=SPH(.055,GREYD,0,.48,0); hip.scale.set(1.15,.7,.85); g.add(hip);
-  const torso=CYL(.034,.26,GREYSK,0,.50,0,7); torso.scale.set(.9,1,.72); g.add(torso);
-  g.add(CYL(.02,.07,GREYD,0,.76,0,6));
+  const hip=SPH(.077,GREYD,0,.48,0); hip.scale.set(1.15,.7,.85); g.add(hip);
+  const torso=CYL(.048,.26,GREYSK,0,.50,0,7); torso.scale.set(.9,1,.72); g.add(torso);
+  g.add(CYL(.028,.07,GREYD,0,.76,0,6));
   const head=SPH(.195,GREYSK,0,.98,.01); head.scale.set(1.18,.92,1.02); g.add(head);
   const chin=SPH(.07,GREYD,0,.86,.06); chin.scale.set(.7,.55,.6); g.add(chin);
   for(const s of [-1,1]){
     const eye=SPH(.098,GREYE,s*.078,1.005,.16); eye.scale.set(1.32,.52,.38); eye.rotation.z=s*.36; eye.rotation.y=s*-.22; g.add(eye);
   }
   for(const s of [-1,1]){
-    const arm=new THREE.Group(); arm.position.set(s*.055,.70,0); arm.rotation.z=s*.18;
-    arm.add(CYL(.012,.24,GREYSK,0,-.24,0,6));
-    arm.add(CYL(.01,.22,GREYD,0,-.46,0,6));
-    const hand=SPH(.02,GREYSK,0,-.58,.01); hand.scale.set(.8,1.15,.7); arm.add(hand);
+    const arm=new THREE.Group(); arm.position.set(s*.070,.70,0); arm.rotation.z=s*.18;
+    arm.add(CYL(.017,.24,GREYSK,0,-.24,0,6));
+    arm.add(CYL(.014,.22,GREYD,0,-.46,0,6));
+    const hand=SPH(.028,GREYSK,0,-.58,.01); hand.scale.set(.8,1.15,.7); arm.add(hand);
     g.add(arm);
   }
   g.userData.grey=true;
@@ -3847,11 +4007,11 @@ window.CD={
   setTime(t){time=t},
   look(x,z){target.set(x,0,z)},
   campaign(on){if(on!==undefined){campaignOn=!!on; if(campaignOn&&!creaturesOn)creaturesOn=true; if(!campaignOn)creaturesOn=false; syncCreatureUi(); if($('intro')&&$('intro').hidden)setupNests()} return campaignOn},
-  creatures(on){if(on!==undefined){if(!campaignOn&&on)campaignOn=true; creaturesOn=!!on&&campaignOn; syncCreatureUi(); if($('intro')&&$('intro').hidden)setupNests()} return creaturesActive()},
-  spawnMutant(type,x,z){if(NET.on&&NET.role==='guest')return null;const e=type==='worm'?spawnWormAt(x??0,z??0):spawnSpiderAt(x??0,z??0);return e?e.id:null},
+  creatures(on){if(on!==undefined){creaturesOn=!!on&&campaignOn; syncCreatureUi(); if($('intro')&&$('intro').hidden)setupNests()} return creaturesActive()},
+  spawnMutant(type,x,z){if(!campaignOn||(NET.on&&NET.role==='guest'))return null;const e=type==='worm'?spawnWormAt(x??0,z??0):spawnSpiderAt(x??0,z??0);return e?e.id:null},
   sim(seconds){const steps=Math.max(1,Math.round((seconds||0)/0.05)); for(let i=0;i<steps;i++){if(NET.on&&NET.role==='guest')guestFrame(0.05); else tick(0.05)} return time},
   dropSnaps(v){NET.dropSnaps=!!v; if(!v)requestResync(); return NET.dropSnaps},
-  netInfo(){const dc=NET.conn&&NET.conn.dataChannel; return {role:NET.role,seq:NET.seq,lastSeq:NET.lastSeq,stall:!!NET.stall,drop:!!NET.dropSnaps,age:NET.lastSnapAt?Math.round(performance.now()-NET.lastSnapAt):null,queued:(NET.snapQ||[]).length,open:!!(NET.conn&&NET.conn.open),buf:dc?dc.bufferedAmount:0,needFull:!!NET.needFull}},
+  netInfo(){const dc=NET.conn&&NET.conn.dataChannel; return {role:NET.role,seq:NET.seq,lastSeq:NET.lastSeq,stall:!!NET.stall,drop:!!NET.dropSnaps,age:NET.lastSnapAt?Math.round(performance.now()-NET.lastSnapAt):null,hostAge:NET.lastHostAt?Math.round(performance.now()-NET.lastHostAt):null,queued:(NET.snapQ||[]).length,open:!!(NET.conn&&NET.conn.open),buf:dc?dc.bufferedAmount:0,needFull:!!NET.needFull,resync:!!NET.resyncNow,reconnecting:!!NET.reconnecting,grace:!!NET.graceAt,close:NET.lastClose||''}},
   placeGhost(type,px,py){startPlacing(type); mouse.x=px; mouse.y=py; mouse.in=true; applyCam(); updateGhost(px,py); if(!ghost||!placing)return null; const s=toScreen(ghost.position.x,ghost.position.y+.2,ghost.position.z); return {tx:placing.tx,ty:placing.ty,sx:s.x,sy:s.y,dx:s.x-px,dy:s.y-py}},
   mutants(){return ents.filter(e=>!e.dead&&e.def&&e.def.creature).map(e=>({id:e.id,type:e.type,x:+e.x.toFixed(2),z:+e.z.toFixed(2),hp:Math.round(e.hp),bur:!!e.burrowed,st:e.mutSt,em:+(e.emT||0).toFixed(2),team:e.team}))},
   zoom(h){camH=clamp(h,12,40);applyCam()},
