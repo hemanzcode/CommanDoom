@@ -18,7 +18,20 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--dim);font:500 12px va
 .map:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #app #intro{background:linear-gradient(180deg,rgba(12,6,5,.72) 0%,rgba(18,7,5,.86) 100%),url('assets/cover.jpg') center/cover no-repeat}
 #app #intro::before{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px);z-index:0}
-#app #intro .menu{position:relative;z-index:1;background:linear-gradient(180deg,rgba(24,13,10,.95),rgba(14,8,7,.97));border:4px solid #5c3220;box-shadow:inset 0 0 0 2px #8a4b2c,inset 0 0 28px rgba(0,0,0,.75),0 0 0 4px #1c0e0a,0 24px 60px rgba(0,0,0,.85)}
+#app #intro .menu{position:relative;z-index:1;background:
+  radial-gradient(circle at 12px 12px,#9a5a38 0 3.5px,#1a0d09 4px,transparent 4.5px),
+  radial-gradient(circle at calc(100% - 12px) 12px,#9a5a38 0 3.5px,#1a0d09 4px,transparent 4.5px),
+  radial-gradient(circle at 12px calc(100% - 12px),#9a5a38 0 3.5px,#1a0d09 4px,transparent 4.5px),
+  radial-gradient(circle at calc(100% - 12px) calc(100% - 12px),#9a5a38 0 3.5px,#1a0d09 4px,transparent 4.5px),
+  linear-gradient(180deg,rgba(28,15,11,.96),rgba(13,7,6,.98));
+  border:6px solid #442519;border-top:10px solid #5c3220;border-bottom:10px solid #2b160e;
+  box-shadow:inset 0 0 0 2px #8a4b2c,inset 0 0 0 5px #180b08,inset 0 0 38px rgba(0,0,0,.85),0 0 0 3px #0e0604,0 28px 70px rgba(0,0,0,.92)}
+#app #intro .menu::before{content:"";display:block;height:6px;margin:-10px -10px 14px;background:repeating-linear-gradient(-45deg,#24130d 0 8px,#7a3c19 8px 16px);border-bottom:2px solid #140906}
+#app #intro .menu .btn,#app #intro .menu .seg button,#app #intro .menu .fac,#app #intro .menu .map{
+  border-top:2px solid rgba(255,255,255,.22);border-bottom:3px solid rgba(0,0,0,.7);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 3px 0 #120806;transition:transform .06s,box-shadow .06s}
+#app #intro .menu .btn:active,#app #intro .menu .seg button:active,#app #intro .menu .fac:active,#app #intro .menu .map:active{
+  transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(0,0,0,.3),0 1px 0 #120806}
 .menu h2{font-size:38px;letter-spacing:.06em;text-transform:uppercase;color:#ff7a2a;text-shadow:0 0 14px #c0280a,0 3px 0 #3a0a02;text-align:center}
 #stage::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 110px 20px rgba(120,20,0,.55)}
 #grade{position:absolute;inset:0;pointer-events:none;z-index:1;background:linear-gradient(180deg,rgba(255,150,80,.07),rgba(40,10,6,.16) 70%,rgba(10,4,4,.22));mix-blend-mode:soft-light}
