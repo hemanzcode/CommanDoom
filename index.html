@@ -98,6 +98,12 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--
 #mpBox input{width:100%;box-sizing:border-box;margin:6px 0 10px;padding:10px;background:#0d0606;border:1px solid var(--line);color:var(--fg);font:700 18px var(--display);letter-spacing:.2em;text-transform:uppercase}
 #mpBox .btn{width:100%;margin-top:4px}
 #mpWait,#mpJoinStatus{margin-top:8px}
+#mpLobby{margin:0 0 12px}
+#mpQuick{width:100%;margin:0 0 10px}
+#mpRoomList{display:flex;flex-direction:column;gap:6px;max-height:180px;overflow:auto}
+#mpRoomList .room{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;padding:10px;background:#0d0606;border:1px solid var(--line);color:var(--fg);font:600 13px var(--display);cursor:pointer}
+#mpRoomList .room small{font:400 11px var(--mono);color:var(--dim)}
+#mpRoomList .empty{font:400 12px var(--mono);color:var(--dim);margin:0}
 #netChip{display:none}
 #app.mp #netChip{display:flex}
 html.touch #mpBox input,html.touch #mpBox .btn,html.touch #mode button,html.touch #mpAct button{min-height:44px}
@@ -255,6 +261,12 @@ html.touch #fsBtn{display:inline-block}
         <div class="seg" id="mode"><button type="button" data-md="sp" class="on">Contra o computador</button><button type="button" data-md="mp">Multiplayer</button></div>
         <div class="seg" id="diff"><button data-d="easy">Fácil</button><button data-d="normal" class="on">Normal</button><button data-d="hard">Difícil</button></div>
         <div id="mpBox" hidden>
+          <div id="mpLobby">
+            <button class="btn" id="mpQuick" type="button">PARTIDA RÁPIDA</button>
+            <p>Salas abertas — toque para entrar sem código</p>
+            <div id="mpRoomList"><p class="empty">Procurando salas…</p></div>
+            <p id="mpLobbyStatus"></p>
+          </div>
           <div class="seg" id="mpAct"><button type="button" data-a="create" class="on">Criar sala</button><button type="button" data-a="join">Entrar na sala</button></div>
           <div id="mpCreate">
             <p>Crie a sala, copie o código ou o link e envie para a outra pessoa. O mapa é o escolhido acima.</p>
@@ -285,7 +297,7 @@ html.touch #fsBtn{display:inline-block}
           <dt>Comando</dt><dd>botão direito move ou ataca; com um prédio de produção selecionado, define o ponto de reunião</dd>
           <dt>Celular</dt><dd>toque seleciona e comanda; arraste move a câmera; pinça ou +/− dá zoom; Área seleciona em caixa; Atacar, Parar, Todos, Base, Pausa e Cancelar ficam na barra inferior</dd>
         <dt>Câmera</dt><dd>Q e E giram, N volta ao ângulo inicial, ou use os botões ⟲ ⟳ na tela</dd>
-          <dt>Multiplayer</dt><dd>um jogador cria a sala e envia o código ou o link; o outro entra pelo celular ou pelo computador. Cada um comanda o próprio exército</dd>
+          <dt>Multiplayer</dt><dd>use Partida rápida, toque numa sala aberta ou entre com o código/link. Cada um comanda o próprio exército no celular ou no computador</dd>
         </dl></details>
       </div>
     </div>
@@ -324,6 +336,7 @@ html.touch #fsBtn{display:inline-block}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.3/dist/mqtt.min.js"></script>
 <script>
 "use strict";
 const N=64, TS=8, SQ=0.643;
@@ -2092,7 +2105,7 @@ function frame(now){
   }
   updAudioDyn(dt);
   {const bl=Math.sin(now/230)>0;MT.lampR.emissiveIntensity=bl?1.4:.1;MT.lampG.emissiveIntensity=bl?.1:1.2;MT.lampA.emissiveIntensity=Math.sin(now/400)>.3?1.2:.2}
-  R.render(scene,cam); drawOv();
+  if($('intro').hidden){R.render(scene,cam); drawOv();}
   cashShown+=(cash[ME]-cashShown)*Math.min(1,dt*10); $('cash').textContent=Math.round(cashShown).toLocaleString('pt-BR');
   $('ucount').textContent=ents.filter(e=>e.team===ME&&e.k==='u').length;
   if($('netCode'))$('netCode').textContent=NET.code||'—';
@@ -2180,14 +2193,23 @@ $('again').addEventListener('click',()=>location.reload());
 
 /* ---------- multiplayer P2P (PeerJS + WebRTC; o site continua estático) ---------- */
 const PEER_PREFIX='cdoom1-';
-const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]};
+const ICE={iceServers:[
+  {urls:'stun:stun.l.google.com:19302'},
+  {urls:'stun:stun1.l.google.com:19302'},
+  {urls:['turn:turn.evan-brass.net:3478','turn:turn.evan-brass.net:3478?transport=tcp','turns:turn.evan-brass.net:443?transport=tcp'], username:'user', credential:'password'}
+]};
+const MQTT_URLS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
+const ROOM_TOPIC='commandoom/v1/rooms/';
+const LOBBY={client:null, rooms:new Map(), pubT:null, urlI:0};
 function netSend(m){if(NET.conn&&NET.conn.open){try{NET.conn.send(m)}catch(e){}}}
 function makeCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=A[Math.floor(Math.random()*A.length)];return s}
+function normCode(v){return String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'')}
 function roomLink(code){const u=new URL(location.href);u.searchParams.set('sala',code);u.hash='';return u.toString()}
 function setMpStatus(id,msg){const el=$(id);if(el)el.textContent=msg}
 function showMode(mp){
   $('mpBox').hidden=!mp; $('diff').hidden=mp; $('start').hidden=mp;
   document.querySelectorAll('#mode button').forEach(b=>b.classList.toggle('on',(b.dataset.md==='mp')===mp));
+  if(mp) lobbyConnect();
 }
 function showMpAct(join){
   $('mpCreate').hidden=join; $('mpJoin').hidden=!join;
@@ -2195,21 +2217,42 @@ function showMpAct(join){
 }
 document.querySelectorAll('#mode button').forEach(b=>b.addEventListener('click',()=>{showMode(b.dataset.md==='mp');sfx('click')}));
 document.querySelectorAll('#mpAct button').forEach(b=>b.addEventListener('click',()=>{showMpAct(b.dataset.a==='join');sfx('click')}));
-function peerOpts(){return {debug:0,config:ICE}}
+function peerOpts(){return {debug:0, config:ICE, pingInterval:5000}}
+function keepPeerAlive(){
+  const peer=NET.peer; if(!peer||peer.destroyed)return;
+  if(peer.disconnected) try{peer.reconnect()}catch(e){}
+}
+document.addEventListener('visibilitychange', keepPeerAlive);
+window.addEventListener('focus', keepPeerAlive);
+window.addEventListener('pageshow', keepPeerAlive);
+function bindPeer(peer){
+  NET.peer=peer;
+  peer.on('disconnected', ()=>{ setTimeout(keepPeerAlive, 400); });
+  peer.on('close', ()=>{});
+}
+function sendJoin(){ if(NET.role==='guest') netSend({k:'join', fac:FAC}); }
 function bindConn(conn){
+  if(NET.conn && NET.conn!==conn){ try{NET.conn.close()}catch(e){} }
   NET.conn=conn;
-  conn.on('open',()=>{
+  let opened=false;
+  const onOpen=()=>{
+    if(opened || NET.conn!==conn) return;
+    opened=true;
     if(NET.role==='host'){
-      netSend({k:'hello',map:MAP,fac:FAC,code:NET.code});
+      netSend({k:'hello', map:MAP, fac:FAC, code:NET.code});
       setMpStatus('mpStatus','Oponente conectado. Combinando a partida…');
     }else{
-      netSend({k:'join',fac:FAC});
+      sendJoin();
       setMpStatus('mpJoinStatus','Conectado. Aguardando o início…');
+      clearInterval(NET.joinRetry);
+      NET.joinRetry=setInterval(()=>{ if(NET.started){ clearInterval(NET.joinRetry); return } sendJoin(); }, 800);
     }
-  });
-  conn.on('data',onNet);
-  conn.on('close',()=>netDrop('O oponente desconectou.'));
-  conn.on('error',()=>netDrop('A conexão com o oponente falhou.'));
+  };
+  conn.on('open', onOpen);
+  if(conn.open) onOpen();
+  conn.on('data', onNet);
+  conn.on('close', ()=>{ if(!NET.started) setMpStatus(NET.role==='host'?'mpStatus':'mpJoinStatus','A conexão caiu. Tentando de novo…'); else netDrop('O oponente desconectou.'); });
+  conn.on('error', ()=>{ if(NET.started) netDrop('A conexão com o oponente falhou.'); });
 }
 function netDrop(msg){
   if(!NET.on||over)return;
@@ -2223,41 +2266,132 @@ function netDrop(msg){
 }
 function createRoom(attempt=0){
   if(typeof Peer==='undefined'){setMpStatus('mpStatus','Não foi possível carregar a conexão em rede.');$('mpWait').hidden=false;return}
-  const code=makeCode(); NET.code=code; NET.role='host'; NET.on=true; ME=0;
+  const code=(NET.role==='host'&&NET.code)?NET.code:makeCode();
+  NET.code=code; NET.role='host'; NET.on=true; ME=0; NET.started=false;
   $('mpWait').hidden=false; $('mpCode').textContent=code; $('mpLink').textContent=roomLink(code);
   setMpStatus('mpStatus','Abrindo a sala…');
-  if(NET.peer)try{NET.peer.destroy()}catch(e){}
-  const peer=new Peer(PEER_PREFIX+code,peerOpts()); NET.peer=peer;
-  peer.on('open',()=>setMpStatus('mpStatus','Aguardando oponente… envie o código ou o link.'));
-  peer.on('connection',conn=>{if(NET.conn){conn.close();return}bindConn(conn)});
-  peer.on('error',err=>{
-    if(err&&err.type==='unavailable-id'&&attempt<6){createRoom(attempt+1);return}
+  if(NET.peer) try{NET.peer.destroy()}catch(e){}
+  const peer=new Peer(PEER_PREFIX+code, peerOpts());
+  bindPeer(peer);
+  peer.on('open', ()=>{
+    setMpStatus('mpStatus','Aguardando oponente… envie o código ou o link.');
+    lobbyPublish(true);
+  });
+  peer.on('connection', conn=>{ if(NET.conn && NET.conn.open && NET.conn!==conn){ conn.close(); return } bindConn(conn); });
+  peer.on('error', err=>{
+    const t=err&&err.type;
+    if(t==='unavailable-id' && attempt<6){ NET.code=''; createRoom(attempt+1); return; }
+    if(t==='network' || t==='socket-closed' || t==='socket-error' || t==='disconnected'){
+      setMpStatus('mpStatus','Sinal caiu. Reabrindo a sala…');
+      setTimeout(()=>{ if(NET.role==='host' && !NET.started) createRoom(attempt); }, 700);
+      return;
+    }
     setMpStatus('mpStatus','Não deu para criar a sala. Tente de novo.');
   });
 }
-function joinRoom(){
+function joinRoom(forced){
   if(typeof Peer==='undefined'){setMpStatus('mpJoinStatus','Não foi possível carregar a conexão em rede.');return}
-  const code=($('mpCodeIn').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const code=normCode(forced || $('mpCodeIn').value);
   if(code.length<4){setMpStatus('mpJoinStatus','Digite o código da sala.');return}
-  NET.code=code; NET.role='guest'; NET.on=true; ME=1;
+  $('mpCodeIn').value=code;
+  NET.code=code; NET.role='guest'; NET.on=true; ME=1; NET.started=false; NET.joinTries=(NET.joinTries||0);
   setMpStatus('mpJoinStatus','Entrando na sala…');
-  if(NET.peer)try{NET.peer.destroy()}catch(e){}
-  const peer=new Peer(peerOpts()); NET.peer=peer;
-  peer.on('open',()=>{
-    const conn=peer.connect(PEER_PREFIX+code,{reliable:true});
-    bindConn(conn);
-    setTimeout(()=>{if(!NET.started&&(!NET.conn||!NET.conn.open))setMpStatus('mpJoinStatus','Sala não encontrada ou ainda fechada. Confira o código.')},8000);
+  if(NET.peer) try{NET.peer.destroy()}catch(e){}
+  const peer=new Peer(peerOpts());
+  bindPeer(peer);
+  peer.on('open', ()=>connectHost(code));
+  peer.on('error', err=>{
+    const t=err&&err.type;
+    if(NET.started) return;
+    if(t==='peer-unavailable' || t==='network' || t==='socket-closed' || t==='socket-error' || t==='disconnected'){
+      NET.joinTries++;
+      if(NET.joinTries<=12){
+        setMpStatus('mpJoinStatus','Sala ainda não respondeu. Tentando de novo…');
+        setTimeout(()=>{ if(!NET.started && NET.role==='guest') joinRoom(code); }, 900);
+        return;
+      }
+    }
+    setMpStatus('mpJoinStatus','Não deu para entrar. Confira o código e tente de novo.');
   });
-  peer.on('error',()=>setMpStatus('mpJoinStatus','Não deu para entrar. Confira o código e tente de novo.'));
+  clearTimeout(NET.joinWatch);
+  NET.joinWatch=setTimeout(()=>{
+    if(!NET.started && NET.role==='guest' && (!NET.conn || !NET.conn.open)){
+      NET.joinTries++;
+      if(NET.joinTries<=12){ setMpStatus('mpJoinStatus','Ainda conectando…'); joinRoom(code); }
+      else setMpStatus('mpJoinStatus','Sala não encontrada ou ainda fechada. Confira o código.');
+    }
+  }, 7000);
 }
-$('mpCreateBtn').addEventListener('click',()=>{sfx('click');createRoom()});
-$('mpJoinBtn').addEventListener('click',()=>{sfx('click');joinRoom()});
+function connectHost(code){
+  if(!NET.peer || NET.peer.destroyed) return;
+  try{
+    const conn=NET.peer.connect(PEER_PREFIX+code, {reliable:true});
+    bindConn(conn);
+  }catch(e){
+    setMpStatus('mpJoinStatus','Falha ao conectar. Tentando de novo…');
+  }
+}
+$('mpCreateBtn').addEventListener('click',()=>{sfx('click'); NET.joinTries=0; createRoom()});
+$('mpJoinBtn').addEventListener('click',()=>{sfx('click'); NET.joinTries=0; joinRoom()});
 $('mpCopy').addEventListener('click',async()=>{
   try{await navigator.clipboard.writeText(roomLink(NET.code));toast('Link copiado')}catch(e){toast(roomLink(NET.code))}
 });
-$('mpCodeIn').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom()});
+$('mpCodeIn').addEventListener('keydown',e=>{if(e.key==='Enter'){NET.joinTries=0; joinRoom()}});
+$('mpQuick').addEventListener('click',()=>{
+  sfx('click');
+  const open=[...LOBBY.rooms.values()].filter(r=>Date.now()-r.t<20000).sort((a,b)=>b.t-a.t);
+  if(open.length){ setMpStatus('mpLobbyStatus','Entrando na sala '+open[0].code+'…'); NET.joinTries=0; joinRoom(open[0].code); }
+  else { setMpStatus('mpLobbyStatus','Nenhuma sala aberta. Criando uma…'); showMpAct(false); createRoom(); }
+});
+function lobbyConnect(){
+  if(typeof mqtt==='undefined'){ setMpStatus('mpLobbyStatus','Lista de salas indisponível neste momento. Use o código.'); return; }
+  if(LOBBY.client && LOBBY.client.connected) return;
+  const url=MQTT_URLS[LOBBY.urlI % MQTT_URLS.length];
+  try{
+    const client=mqtt.connect(url, {clientId:'cdoom_'+Math.random().toString(16).slice(2), clean:true, reconnectPeriod:4000, connectTimeout:8000});
+    LOBBY.client=client;
+    client.on('connect', ()=>{ client.subscribe(ROOM_TOPIC+'+'); setMpStatus('mpLobbyStatus',''); renderRooms(); });
+    client.on('message', (topic, payload)=>{
+      const code=normCode(topic.slice(ROOM_TOPIC.length));
+      const txt=payload.toString();
+      if(!txt){ LOBBY.rooms.delete(code); renderRooms(); return; }
+      try{ const r=JSON.parse(txt); if(r && r.code) LOBBY.rooms.set(normCode(r.code), {code:normCode(r.code), map:r.map||'', t:r.t||Date.now()}); }catch(e){}
+      renderRooms();
+    });
+    client.on('error', ()=>{ try{client.end(true)}catch(e){} LOBBY.client=null; LOBBY.urlI++; setTimeout(lobbyConnect, 800); });
+    client.on('close', ()=>{ if(LOBBY.client===client) LOBBY.client=null; });
+  }catch(e){ LOBBY.urlI++; setTimeout(lobbyConnect, 800); }
+}
+function renderRooms(){
+  const box=$('mpRoomList'); if(!box) return;
+  const now=Date.now();
+  const list=[...LOBBY.rooms.values()].filter(r=>now-r.t<20000 && !(NET.role==='host' && r.code===NET.code)).sort((a,b)=>b.t-a.t);
+  if(!list.length){ box.innerHTML='<p class="empty">Nenhuma sala aberta agora.</p>'; return; }
+  box.innerHTML='';
+  list.forEach(r=>{
+    const b=document.createElement('button'); b.type='button'; b.className='room';
+    b.innerHTML=`<span>Sala ${r.code}</span><small>${r.map||'mapa'} · entrar</small>`;
+    b.addEventListener('click', ()=>{ sfx('click'); NET.joinTries=0; joinRoom(r.code); });
+    box.append(b);
+  });
+}
+function lobbyPublish(on){
+  clearInterval(LOBBY.pubT);
+  const send=()=>{
+    if(!LOBBY.client || !LOBBY.client.connected || NET.role!=='host' || !NET.code) return;
+    const topic=ROOM_TOPIC+NET.code;
+    if(!on || NET.started){ LOBBY.client.publish(topic, '', {retain:true, qos:0}); return; }
+    LOBBY.client.publish(topic, JSON.stringify({code:NET.code, map:MAP, t:Date.now()}), {retain:true, qos:0});
+  };
+  send();
+  if(on && !NET.started) LOBBY.pubT=setInterval(send, 4000);
+}
+window.addEventListener('pagehide', ()=>{ if(NET.role==='host') lobbyPublish(false); });
+setInterval(renderRooms, 3000);
 function startNetMatch(map,fac0,fac1){
   if(NET.started)return; NET.started=true;
+  clearInterval(NET.joinRetry); clearTimeout(NET.joinWatch);
+  lobbyPublish(false);
   MAP=map; FACN[0]=fac0; FACN[1]=fac1; FAC=FACN[ME];
   document.querySelectorAll('.fac').forEach(x=>{const on=+x.dataset.f===FAC;x.classList.toggle('on',on);x.setAttribute('aria-checked',on)});
   document.querySelectorAll('.map').forEach(x=>{const on=x.dataset.m===MAP;x.classList.toggle('on',on);x.setAttribute('aria-checked',on)});
@@ -2269,7 +2403,7 @@ function onNet(m){
   if(!m||!m.k)return;
   if(m.k==='hello'&&NET.role==='guest'){
     NET.hostFac=m.fac; MAP=m.map||MAP;
-    netSend({k:'join',fac:FAC});
+    sendJoin();
     setMpStatus('mpJoinStatus','Sala encontrada. Aguardando o início…');
     return;
   }
@@ -2303,7 +2437,6 @@ function spawnSnapEnt(d){
   let e;
   if(d.k==='b'){
     e=addBuilding(d.type,d.team,d.tx,d.ty,d.age>=1);
-    // addBuilding assigns a new id; keep host id
     e.id=d.id;
   }else{
     e=addUnit(d.type,d.team,d.x,d.z); e.id=d.id;
@@ -2360,13 +2493,15 @@ function applySnap(s){
 (function bootSala(){
   const q=new URLSearchParams(location.search).get('sala');
   if(!q)return;
-  showMode(true); showMpAct(true); $('mpCodeIn').value=q.toUpperCase();
+  showMode(true); showMpAct(true); $('mpCodeIn').value=normCode(q);
 })();
 window.CD={
   state(){return {me:ME,role:NET.role,code:NET.code,started:NET.started,on:NET.on,time,over,cash:[cash[0],cash[1]],
     ents:ents.filter(e=>!e.dead).map(e=>({id:e.id,type:e.type,team:e.team,k:e.k,x:+e.x.toFixed(2),z:+e.z.toFixed(2),hp:Math.round(e.hp)}))}},
   create(){showMode(true);showMpAct(false);createRoom()},
-  join(code){showMode(true);showMpAct(true);$('mpCodeIn').value=code;joinRoom()},
+  join(code){showMode(true);showMpAct(true);$('mpCodeIn').value=code;NET.joinTries=0;joinRoom(code)},
+  quick(){showMode(true);$('mpQuick').click()},
+  rooms(){return [...LOBBY.rooms.values()]},
   startSP(){showMode(false);$('start').click()},
   selectMine(){setSel(ents.filter(e=>!e.dead&&e.team===ME&&e.k==='u'))},
   moveMine(x,z){const ids=ents.filter(e=>!e.dead&&e.team===ME&&e.k==='u').map(e=>e.id);issue({a:'move',ids,x,z});return ids.length},
