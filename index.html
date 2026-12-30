@@ -454,27 +454,32 @@ const PBR=(()=>{
     const val=(x,y,sc=8)=>{const gx=x/sc,gy=y/sc,ix=gx|0,iy=gy|0,fx=smooth(gx-ix),fy=smooth(gy-iy),c=(a,b)=>coarse[((b%16)*16+(a%16))];
       return (c(ix,iy)*(1-fx)+c(ix+1,iy)*fx)*(1-fy)+(c(ix,iy+1)*(1-fx)+c(ix+1,iy+1)*fx)*fy};
     return {rn,val}};
-  const pack=(H,val,rn,nStr,roughFn)=>{
+  const pack=(H,val,rn,nStr,roughFn,mapFn)=>{
     const tex=fn=>{const c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d'),im=g.createImageData(S,S);
       for(let y=0;y<S;y++)for(let x=0;x<S;x++)im.data.set(fn(x,y),(y*S+x)*4);
       g.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=GFXLOW?2:4;return t};
     const h=(x,y)=>H[((y+S)%S)*S+((x+S)%S)];
     const normal=tex((x,y)=>{const nx=(h(x-1,y)-h(x+1,y))*nStr,ny=(h(x,y+1)-h(x,y-1))*nStr,l=Math.hypot(nx,ny,1);return [128+127*nx/l,128+127*ny/l,128+127/l,255]});
     const rough=tex((x,y)=>{const v=Math.max(0,Math.min(255,roughFn(x,y,H[y*S+x],val,rn)));return [v,v,v,255]});
-    return {normal,rough};
+    const out={normal,rough};
+    if(mapFn){out.map=tex((x,y)=>{const v=Math.max(0,Math.min(255,mapFn(x,y,H[y*S+x],val,rn)));return [v,v,v,255]});out.map.encoding=THREE.sRGBEncoding}
+    return out;
   };
   const metal=(()=>{const {rn,val}=mk(7), H=new Float32Array(S*S);
     for(let y=0;y<S;y++)for(let x=0;x<S;x++){const seam=(x%(S/2)<2||y%(S/2)<2)?-1.1:0, rivet=Math.hypot(x%(S/2)-8,y%(S/2)-8)<2.5?.8:0; H[y*S+x]=val(x,y)*.7+rn()*.25+seam+rivet}
-    return pack(H,val,rn,1.6,(x,y,hv,val,rn)=>205+val(x,y)*50+(hv<-.2?40:0)-rn()*30)})();
+    return pack(H,val,rn,1.6,(x,y,hv,val,rn)=>228+val(x,y)*22+(hv<-.2?18:0)-rn()*16,
+      (x,y,hv,val,rn)=>Math.max(118,214-(hv<-.2?46:0)-(val(x,y,5)<.34?38:0)-(val(x,y,11)<.28?22:0)-rn()*14))})();
   const concrete=(()=>{const {rn,val}=mk(19), H=new Float32Array(S*S);
     for(let y=0;y<S;y++)for(let x=0;x<S;x++){const pit=rn()>.965?-.7:0; H[y*S+x]=val(x,y,6)*.55+val(x,y,3)*.3+rn()*.18+pit}
-    return pack(H,val,rn,1.35,(x,y,hv,val,rn)=>228+val(x,y,5)*22-rn()*18)})();
+    return pack(H,val,rn,1.45,(x,y,hv,val,rn)=>236+val(x,y,5)*14-rn()*10,
+      (x,y,hv,val,rn)=>{const blot=val(x,y,4),drip=val(x*.28,y,13),pit=hv<-.35?22:0;return Math.max(128,228-(blot<.4?34:blot<.52?14:0)-(drip<.4?20:0)-pit-rn()*12)})})();
   const rock=(()=>{const {rn,val}=mk(41), H=new Float32Array(S*S);
     for(let y=0;y<S;y++)for(let x=0;x<S;x++){const crack=Math.abs(val(x,y,5)-.5)<.045?-.9:0; H[y*S+x]=val(x,y,7)*.8+val(x,y,3)*.35+rn()*.2+crack}
     return pack(H,val,rn,1.8,(x,y,hv,val,rn)=>236+val(x,y)*16-rn()*12)})();
   const paint=(()=>{const {rn,val}=mk(73), H=new Float32Array(S*S);
     for(let y=0;y<S;y++)for(let x=0;x<S;x++)H[y*S+x]=val(x,y,10)*.35+rn()*.12;
-    return pack(H,val,rn,.7,(x,y,hv,val,rn)=>188+val(x,y)*28-rn()*16)})();
+    return pack(H,val,rn,.7,(x,y,hv,val,rn)=>214+val(x,y)*18-rn()*12,
+      (x,y,hv,val,rn)=>Math.max(150,226-(val(x,y,6)<.38?28:0)-(val(x,y,3)<.3?16:0)-rn()*12))})();
   const crystal=(()=>{const {rn,val}=mk(97), H=new Float32Array(S*S);
     for(let y=0;y<S;y++)for(let x=0;x<S;x++){const facet=((x*3+y*5)%17)/17; H[y*S+x]=facet*.8+val(x,y,4)*.25}
     return pack(H,val,rn,.9,(x,y)=>70+((x*5+y*3)%11)*4)})();
@@ -485,11 +490,11 @@ const PBR=(()=>{
   panel(0xfff1dc,14,14,-8,14,6); panel(0x9fc4ff,20,7,12,6,8); panel(0xff5a18,40,8,0,-7,-12); panel(0xff8a3a,16,5,-14,1,-6);
   const pm=new THREE.PMREMGenerator(R); scene.environment=pm.fromScene(env,.03).texture; pm.dispose(); }
 R.toneMapping=THREE.ACESFilmicToneMapping; R.toneMappingExposure=GFXLOW?.98:1.02;
-const SURF_NS={metal:.78,concrete:.82,rock:1.08,paint:.42,crystal:.38};
-const mat=(c,o={})=>{const surf=o.surf||'metal', maps=PBR[surf]||PBR.metal, opt=Object.assign({color:c,roughness:.72,metalness:.25,flatShading:surf!=='crystal',normalMap:maps.normal,roughnessMap:maps.rough,envMapIntensity:.72},o);
+const SURF_NS={metal:.86,concrete:.96,rock:1.08,paint:.5,crystal:.38};
+const mat=(c,o={})=>{const surf=o.surf||'metal', maps=PBR[surf]||PBR.metal, env=surf==='concrete'?.28:surf==='paint'?.38:surf==='rock'?.32:.55, opt=Object.assign({color:c,roughness:.78,metalness:.22,flatShading:surf!=='crystal',normalMap:maps.normal,roughnessMap:maps.rough,envMapIntensity:env},o);
   delete opt.surf; const m=new THREE.MeshStandardMaterial(opt); const ns=SURF_NS[surf]||.75; m.normalScale.set(ns,ns); if(o.emissive){m.toneMapped=false;m.envMapIntensity=surf==='crystal'?.55:.12} return m};
-const MT={steel:mat(0x7a8791),dark:mat(0x38424a),mid:mat(0x56626b),glass:mat(0x10202a,{emissive:0x0b3a4a,roughness:.3}),
-  team:[mat(0x35d0ff,{emissive:0x0c4d63,roughness:.5,surf:'paint'}),mat(0xff6a3a,{emissive:0x6a210a,roughness:.5,surf:'paint'})],
+const MT={steel:mat(0x4c565e),dark:mat(0x2a3136),mid:mat(0x3d464c),glass:mat(0x10202a,{emissive:0x0b3a4a,roughness:.3}),
+  team:[mat(0x2a9fbf,{emissive:0x0a3d4c,roughness:.62,surf:'paint'}),mat(0xc4532c,{emissive:0x5a1c0a,roughness:.62,surf:'paint'})],
   rock:mat(0x59605a,{surf:'rock',roughness:.96,metalness:.04}),pine:mat(0x2d4a34,{surf:'paint'}),trunk:mat(0x4a3a2c,{surf:'rock',roughness:.92,metalness:.04}),ore:mat(0x4ff0d0,{emissive:0x1ad4b4,emissiveIntensity:.85,roughness:.16,metalness:.08,surf:'crystal',envMapIntensity:1.05})};
 const mesh=(g,m,x=0,y=0,z=0)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;return o};
 const blobC=document.createElement('canvas'); blobC.width=blobC.height=64;
@@ -526,16 +531,16 @@ const SPH=(r,m,x=0,y=0,z=0)=>mesh(new THREE.SphereGeometry(r,10,8),m,x,y,z);
 
 /* ---------- paleta ampliada e materiais ---------- */
 Object.assign(MT,{
-  concrete:mat(0x9a9c98,{roughness:.9,metalness:.05,surf:'concrete'}),concreteD:mat(0x5d6160,{roughness:.9,metalness:.05,surf:'concrete'}),slate:mat(0x47423e,{roughness:.85,surf:'concrete'}),
-  rust:mat(0x8a4b2d,{roughness:.9,metalness:.15,surf:'rock'}),copper:mat(0xb8733a,{metalness:.65,roughness:.4}),hazard:mat(0xe3a820,{roughness:.6,surf:'paint'}),
-  white:mat(0xdfe4e6,{roughness:.6,surf:'paint'}),teal:mat(0x2d8f8a,{roughness:.5,metalness:.3,surf:'paint'}),olive:mat(0x56633f,{surf:'paint'}),sand:mat(0xa08c63,{roughness:1,surf:'concrete'}),
+  concrete:mat(0x5a5d59,{roughness:.94,metalness:.04,surf:'concrete'}),concreteD:mat(0x343836,{roughness:.94,metalness:.04,surf:'concrete'}),slate:mat(0x33312e,{roughness:.92,surf:'concrete'}),
+  rust:mat(0x6a3c24,{roughness:.94,metalness:.12,surf:'rock'}),copper:mat(0x8a5a32,{metalness:.55,roughness:.58}),hazard:mat(0xe3a820,{roughness:.6,surf:'paint'}),
+  white:mat(0xdfe4e6,{roughness:.6,surf:'paint'}),teal:mat(0x2a4c4a,{roughness:.78,metalness:.22,surf:'paint'}),olive:mat(0x3d4530,{surf:'paint'}),sand:mat(0x6b6148,{roughness:1,surf:'concrete'}),
   rubber:mat(0x1b1f23,{roughness:1,metalness:0,surf:'paint'}),window:mat(0xffd98a,{emissive:0xb07a20,emissiveIntensity:.8,roughness:.3}),
   lamp:mat(0xfff3c4,{emissive:0xfff0b0,emissiveIntensity:1}),flame:mat(0xffa030,{emissive:0xff6a10,emissiveIntensity:1})
 });
 const ARMOR=[mat(0xd9e1e6,{metalness:.35,roughness:.5,surf:'paint'}),mat(0x3d3733,{metalness:.35,roughness:.55,surf:'paint'})];
 const JOINT=[mat(0x39444e,{metalness:.4}),mat(0x2a2522,{metalness:.4})];
 const VISOR=[mat(0x9ff0ff,{emissive:0x35d0ff,emissiveIntensity:.9}),mat(0xffc09a,{emissive:0xff6a3a,emissiveIntensity:.9})];
-const PAL=[{main:MT.concrete,trim:MT.white},{main:MT.slate,trim:MT.rust}];
+const PAL=[{main:MT.concrete,trim:MT.steel},{main:MT.slate,trim:MT.rust}];
 const ROCKM=[mat(0x59605a,{surf:'rock',roughness:.95,metalness:.04}),mat(0x6e665a,{surf:'rock',roughness:.95,metalness:.04}),mat(0x4a5158,{surf:'rock',roughness:.95,metalness:.04})], PINEM=[mat(0x2d4a34,{surf:'paint'}),mat(0x3b5d2c,{surf:'paint'}),mat(0x52702f,{surf:'paint'})];
 const PIPE=(r,len,m,x,y,z,ax='z')=>{const o=mesh(new THREE.CylinderGeometry(r,r,len,10),m,x,y,z);if(ax==='z')o.rotation.x=Math.PI/2;else if(ax==='x')o.rotation.z=Math.PI/2;return o};
 
@@ -685,13 +690,14 @@ function buildMeshBase(type,team){
 
 /* ---------- paleta estendida, luzes piscantes e detalhes ---------- */
 Object.assign(MT,{
-  gold:mat(0xd4af37,{metalness:.8,roughness:.3}),brass:mat(0xb5893a,{metalness:.7,roughness:.4}),bronze:mat(0x8c5a2b,{metalness:.7,roughness:.45}),
-  crimson:mat(0xa4202b,{roughness:.5,metalness:.2}),navy2:mat(0x1d3a6b,{roughness:.5}),sky:mat(0x6fb4e8,{roughness:.4}),lime:mat(0x9cd13a,{roughness:.6}),
-  khaki:mat(0x8f8a5a,{roughness:.9}),moss:mat(0x3f5a34,{roughness:.9}),tan:mat(0xb59a6b,{roughness:.9}),maroon:mat(0x5a1f26,{roughness:.6}),
-  purple:mat(0x6a3fb0,{roughness:.4,metalness:.3}),orange:mat(0xf07a1f,{roughness:.55}),gunmetal:mat(0x2f353b,{metalness:.7,roughness:.4}),
-  chrome:mat(0xc9d2d8,{metalness:.9,roughness:.2}),patina:mat(0x4aa391,{metalness:.4,roughness:.55}),solar:mat(0x14284b,{metalness:.6,roughness:.25}),
-  dirt:mat(0x4a3d2d,{roughness:1}),camoA:mat(0x6b7a4a,{roughness:1}),camoB:mat(0x9c8b5e,{roughness:1}),camoC:mat(0x4b5a3b,{roughness:1}),
-  barrelR:mat(0xb53a2a),barrelB:mat(0x2f6fb5),barrelY:mat(0xe3b22a),
+  gold:mat(0x8a7030,{metalness:.55,roughness:.62}),brass:mat(0x8a6a32,{metalness:.55,roughness:.58}),bronze:mat(0x6e4824,{metalness:.5,roughness:.6}),
+  crimson:mat(0x7a2228,{roughness:.7,metalness:.16}),navy2:mat(0x1a3048,{roughness:.7}),sky:mat(0x3d6d80,{roughness:.7}),lime:mat(0x4a5a32,{roughness:.86}),
+  khaki:mat(0x5a5640,{roughness:.94}),moss:mat(0x33462c,{roughness:.94}),tan:mat(0x6e6248,{roughness:.94}),maroon:mat(0x4a1c22,{roughness:.72}),
+  purple:mat(0x3d3450,{roughness:.7,metalness:.18}),orange:mat(0xa85a28,{roughness:.78}),gunmetal:mat(0x2a3034,{metalness:.62,roughness:.68}),
+  chrome:mat(0x8a9298,{metalness:.72,roughness:.42}),patina:mat(0x3a5a52,{metalness:.28,roughness:.72}),solar:mat(0x14202c,{metalness:.45,roughness:.48}),
+  dirt:mat(0x3a3228,{roughness:1}),camoA:mat(0x4a5538,{roughness:1}),camoB:mat(0x6a6044,{roughness:1}),camoC:mat(0x3a4630,{roughness:1}),
+  barrelR:mat(0x7a3024,{roughness:.82}),barrelB:mat(0x2a4558,{roughness:.8}),barrelY:mat(0x8a7028,{roughness:.82}),
+  hazardD:mat(0x7a6420,{roughness:.92,surf:'paint'}),
   lampR:mat(0xff5050,{emissive:0xff2020,emissiveIntensity:1.2}),lampG:mat(0x70ff90,{emissive:0x20ff60,emissiveIntensity:.8}),lampA:mat(0xffc040,{emissive:0xff9a10,emissiveIntensity:1}),
   oreB:mat(0x7fb5ff,{emissive:0x4a78d0,emissiveIntensity:.8,roughness:.16,metalness:.08,surf:'crystal',envMapIntensity:1.05}),oreC:mat(0xb48cff,{emissive:0x6a48c0,emissiveIntensity:.8,roughness:.16,metalness:.08,surf:'crystal',envMapIntensity:1.05})
 });
@@ -866,8 +872,10 @@ function detail(type,team,g){
 const V0=t=>VISOR[t];
 
 /* acabamento físico: metal, borracha, vidro e pintura */
-for(const [keys,r,m] of [[['chrome'],.22,1],[['steel','gunmetal','mid','dark'],.42,.85],[['rubber'],1,0],[['glass'],.08,.7],[['white','concrete','tan','olive','sand','khaki'],.6,.1],[['solar'],.2,.8]])
+for(const [keys,r,m] of [[['chrome'],.42,.72],[['steel','gunmetal','mid','dark'],.7,.68],[['rubber'],1,0],[['glass'],.14,.55],[['white','concrete','concreteD','slate','tan','olive','sand','khaki'],.9,.05],[['solar'],.42,.5]])
   for(const k of keys)if(MT[k]){MT[k].roughness=r;MT[k].metalness=m}
+for(const [k,surf] of [['concrete','concrete'],['concreteD','concrete'],['slate','concrete'],['sand','concrete'],['steel','metal'],['gunmetal','metal'],['mid','metal'],['dark','metal'],['rust','concrete'],['olive','paint'],['khaki','paint'],['hazardD','paint']])
+  if(MT[k]&&PBR[surf]&&PBR[surf].map){MT[k].map=PBR[surf].map;MT[k].needsUpdate=true}
 /* ---------- cores e acabamento ---------- */
 const HUE={medic:0xe8e8e8,colossus:0xb89a3c,swarm:0x5d8a3a,buggy:0xe0662a,flamer:0xc0392b,sam:0x4a6fa5,hq:0x3f7fd6,power:0xf2b320,refinery:0x9b5de5,barracks:0x4f9d45,factory:0xe8702a,turret:0xd64045,radar:0x1fb6b0,helipad:0x5468c9,lab:0xd957a8,pulse:0x8f5bff,wall:0xc9a24a,
   rifle:0x4f9d45,grenadier:0xc9542e,rocket:0xd64045,engineer:0xf2b320,tank:0x3f8f6a,bike:0xd93f87,crusher:0xc98a1b,artillery:0x7a62c9,harvester:0xf2a81d,copter:0x2f9fbf,drone:0x6f86d6};
@@ -876,19 +884,26 @@ const FLOW=[0xff5d8f,0xffd23f,0xf4f4f4,0xb57bff].map(c=>mat(c,{emissive:c,emissi
 const GREEN=mat(0x5fae3e), NAVR=mat(0xff3b3b,{emissive:0xff2020,emissiveIntensity:1}), NAVG=mat(0x3bff7a,{emissive:0x10d050,emissiveIntensity:1});
 function colorize(type,team,g){
   const d=DEF[type], hex=HUE[type]; if(!hex)return;
-  const T=MT.team[team], build=d.k==='b', A=ARMOR[team], acc=tint(hex,0xffffff,.92,build?'concrete':'paint');
+  const T=MT.team[team], build=d.k==='b', A=ARMOR[team], acc=build?T:tint(hex,0xffffff,.92,'paint');
   g.traverse(n=>{if(!n.isMesh)return;
-    if(build){if(n.material===MT.white||n.material===MT.rust)n.material=tint(hex,0xf2efe6,.93,'concrete');else if(n.material===MT.concrete)n.material=tint(hex,0xb9b7ae,.42,'concrete')}
+    if(build){
+      if(n.material===MT.white||n.material===MT.chrome)n.material=MT.steel;
+      else if(n.material===MT.concrete||n.material===MT.sand||n.material===MT.tan)n.material=MT.concrete;
+      else if(n.material===A)n.material=team?MT.slate:MT.mid;
+      else if(n.material===MT.sky||n.material===MT.lime||n.material===MT.purple||n.material===MT.patina||n.material===MT.teal||n.material===MT.barrelB)n.material=MT.gunmetal;
+      else if(n.material===MT.gold||n.material===MT.orange||n.material===MT.barrelY)n.material=MT.rust;
+      else if(n.material===MT.hazard)n.material=MT.hazardD;
+    }
     else if([A,MT.white,MT.concrete,MT.steel,MT.olive,MT.sand,MT.khaki,MT.tan,...CAMO].includes(n.material))n.material=tint(hex,n.material.color.getHex(),.68,'paint')});
   if(build){
     const hw=d.w/2-.06, hd=d.h/2-.06;
-    for(let i=0;i<d.w*4;i++){const x=-hw+(i+.5)*(2*hw/(d.w*4));for(const z of [-hd,hd])g.add(BOX(.19,.07,.07,i%2?acc:MT.white,x,0,z))}
-    for(let i=0;i<d.h*4;i++){const z=-hd+(i+.5)*(2*hd/(d.h*4));for(const x of [-hw,hw])g.add(BOX(.07,.07,.19,i%2?acc:MT.white,x,0,z))}
+    for(let i=0;i<d.w*4;i++){const x=-hw+(i+.5)*(2*hw/(d.w*4));for(const z of [-hd,hd])g.add(BOX(.19,.07,.07,i%2?T:MT.dark,x,0,z))}
+    for(let i=0;i<d.h*4;i++){const z=-hd+(i+.5)*(2*hd/(d.h*4));for(const x of [-hw,hw])g.add(BOX(.07,.07,.19,i%2?T:MT.dark,x,0,z))}
     if(type==='wall')return;
     for(const [x,z] of [[-hw+.14,hd-.14],[hw-.14,hd-.14],[hw-.14,-hd+.14]]){
-      g.add(BOX(.24,.1,.24,MT.rust,x,0,z)); g.add(SPH(.09,GREEN,x,.15,z));
-      for(let i=0;i<4;i++)g.add(SPH(.032,FLOW[(i+(x>0?1:0))%4],x+Math.cos(i*1.57)*.08,.2,z+Math.sin(i*1.57)*.08))}
-    const fx=-hw+.1, fz=-hd+.1; g.add(CYL(.018,1.5,MT.chrome,fx,0,fz,6)); g.add(BOX(.36,.22,.02,T,fx+.19,1.24,fz)); g.add(BOX(.36,.06,.025,acc,fx+.19,1.32,fz)); g.add(SPH(.035,MT.lamp,fx,1.52,fz));
+      g.add(BOX(.24,.1,.24,MT.rust,x,0,z)); g.add(SPH(.09,MT.moss,x,.15,z));
+      for(let i=0;i<4;i++)g.add(SPH(.032,[MT.olive,MT.khaki,MT.rust,MT.gunmetal][(i+(x>0?1:0))%4],x+Math.cos(i*1.57)*.08,.2,z+Math.sin(i*1.57)*.08))}
+    const fx=-hw+.1, fz=-hd+.1; g.add(CYL(.018,1.5,MT.gunmetal,fx,0,fz,6)); g.add(BOX(.36,.22,.02,T,fx+.19,1.24,fz)); g.add(BOX(.36,.06,.025,MT.dark,fx+.19,1.32,fz)); g.add(SPH(.035,MT.lamp,fx,1.52,fz));
     return;
   }
   g.updateMatrixWorld(true); const b=new THREE.Box3().setFromObject(g), w=b.max.x-b.min.x, h=b.max.y-b.min.y, l=b.max.z-b.min.z;
