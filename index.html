@@ -496,6 +496,16 @@ const blobMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(blobC),tr
 const contactMesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),blobMat,256);
 contactMesh.frustumCulled=false; contactMesh.renderOrder=1; contactMesh.count=0; contactMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(contactMesh);
 function addContact(mesh,sx,sz){mesh.userData.contact=[sx,sz]}
+function lodLow(){return GFXLOW||camH>27}
+function applyLod(){
+  const low=lodLow();
+  for(const b of decorBatches){
+    if(!b.mesh)continue;
+    if(b.detail)b.mesh.visible=!low;
+    if(b.ore!==undefined)b.mesh.geometry=low?ORE_LOD:ORE_CLUSTER;
+    b.mesh.castShadow=!low;
+  }
+}
 function syncContacts(){
   let n=0;
   for(const e of ents){
@@ -1067,6 +1077,7 @@ function mergeGeos(list){
   const out=new THREE.BufferGeometry(); out.setAttribute('position',new THREE.BufferAttribute(pos,3)); out.setAttribute('normal',new THREE.BufferAttribute(nor,3)); out.setAttribute('uv',new THREE.BufferAttribute(uv,2)); out.computeBoundingSphere(); return out;
 }
 const ORE_CLUSTER=mergeGeos([[-.2,-.15,.9],[.18,-.05,1.15],[0,.22,.8]].map(([dx,dz,s])=>xformGeo(oreG,dx,.22*s,dz,s,s*1.7,s,0,dx*9,0)));
+const ORE_LOD=new THREE.OctahedronGeometry(.38,0); ORE_LOD.scale(1,1.55,1); ORE_LOD.translate(0,.28,0);
 const ROCK_GEO=new THREE.DodecahedronGeometry(1,0);
 const TRUNK_GEO=new THREE.CylinderGeometry(.07,.07,.3,5); TRUNK_GEO.translate(0,.15,0);
 const PINE1_GEO=new THREE.ConeGeometry(.42,.8,6); PINE1_GEO.translate(0,.65,0);
@@ -1150,9 +1161,10 @@ function buildDecorInstances(){
   const rockB=rockN.map((n,c)=>maybeBatch(ROCK_GEO,ROCKM[c],n));
   const trunkB=maybeBatch(TRUNK_GEO,MT.trunk,plainPine+snow);
   const pineB=pineN.map((n,c)=>maybeBatch(PINE1_GEO,PINEM[c],n));
-  const pine2B=pineN.map((n,c)=>maybeBatch(PINE2_GEO,PINEM[c],n));
+  const pine2B=pineN.map((n,c)=>{const b=maybeBatch(PINE2_GEO,PINEM[c],n); b.detail=true; return b});
   const snowB=maybeBatch(PINE1_GEO,SNOWPINE,snow), snow2B=maybeBatch(PINE2_GEO,SNOWPINE,snow), snow3B=maybeBatch(SNOWCAP_GEO,MT.white,snow);
-  const cactusB=maybeBatch(CACTUS_GEO,PINEM[2],cactus), budB=maybeBatch(CACTUS_BUD,FLOW[0],cactus);
+  snow2B.detail=true; snow3B.detail=true;
+  const cactusB=maybeBatch(CACTUS_GEO,PINEM[2],cactus), budB=maybeBatch(CACTUS_BUD,FLOW[0],cactus); budB.detail=true;
   const ventB=maybeBatch(VENT_GEO,MT.dark,vent), flameB=maybeBatch(VENT_FLAME,MT.flame,vent);
   for(let i=0;i<N*N;i++){
     const x=i%N,y=(i/N)|0, wx=t2w(x), wz=t2w(y), wy=hgt(wx,wz);
@@ -2366,7 +2378,7 @@ function frame(now){
   updAudioDyn(dt);
   {const bl=Math.sin(now/230)>0;MT.lampR.emissiveIntensity=bl?1.4:.1;MT.lampG.emissiveIntensity=bl?.1:1.2;MT.lampA.emissiveIntensity=Math.sin(now/400)>.3?1.2:.2}
   if(MAP==='inferno'){const pulse=.5+.5*Math.sin(now/680); ground.material.emissiveIntensity=.78+.34*pulse; setLavaLights(pulse)}
-  if($('intro').hidden){refreshFrustum(); syncDecorFog(); syncContacts(); R.render(scene,cam); drawOv();}
+  if($('intro').hidden){refreshFrustum(); applyLod(); syncDecorFog(); syncContacts(); R.render(scene,cam); drawOv();}
   cashShown+=(cash[ME]-cashShown)*Math.min(1,dt*10); $('cash').textContent=Math.round(cashShown).toLocaleString('pt-BR');
   $('ucount').textContent=ents.filter(e=>e.team===ME&&e.k==='u').length;
   if($('netCode'))$('netCode').textContent=NET.code||'—';
