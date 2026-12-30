@@ -2840,7 +2840,7 @@ function frame(now){
   updAudioDyn(dt);
   {const bl=Math.sin(now/230)>0;MT.lampR.emissiveIntensity=bl?1.4:.1;MT.lampG.emissiveIntensity=bl?.1:1.2;MT.lampA.emissiveIntensity=Math.sin(now/400)>.3?1.2:.2}
   if(MAP==='inferno'){const pulse=.5+.5*Math.sin(now/680); ground.material.emissiveIntensity=.78+.34*pulse; setLavaLights(pulse)}
-  if($('intro').hidden){refreshFrustum(); applyLod(); syncDecorFog(); syncContacts(); R.render(scene,cam); drawOv();}
+  if($('intro').hidden){updGreyProps(dt); refreshFrustum(); applyLod(); syncDecorFog(); syncContacts(); R.render(scene,cam); drawOv();}
   cashShown+=(cash[ME]-cashShown)*Math.min(1,dt*10); $('cash').textContent=Math.round(cashShown).toLocaleString('pt-BR');
   $('ucount').textContent=ents.filter(e=>e.team===ME&&e.k==='u').length;
   if($('netCode'))$('netCode').textContent=NET.code||'—';
@@ -3455,6 +3455,110 @@ function applySnap(s){
   if(!q)return;
   showMode(true); showMpAct(true); $('mpCodeIn').value=normCode(q);
 })();
+/* ---------- campanha Nave Alienígena: modelos reutilizáveis, fora da Arena ---------- */
+const GREYSK=mat(0x9aa19c,{roughness:.7,metalness:.03,surf:'paint'});
+const GREYD=mat(0x6d736f,{roughness:.78,metalness:.03,surf:'paint'});
+const GREYE=new THREE.MeshStandardMaterial({color:0x050608,roughness:.22,metalness:.2});
+const TANKGLASS=new THREE.MeshStandardMaterial({color:0xb7e7f2,transparent:true,opacity:.28,roughness:.08,metalness:.05,depthWrite:false,side:THREE.DoubleSide});
+const TANKLIQ=mat(0x1ec8b4,{emissive:0x12b8a4,emissiveIntensity:.55,transparent:true,opacity:.22,roughness:.22,metalness:.04,surf:'crystal',depthWrite:false});
+const TANKBUB=new THREE.MeshStandardMaterial({color:0xd8fff8,transparent:true,opacity:.55,roughness:.15,metalness:.05,emissive:0x8ff6ea,emissiveIntensity:.35});
+const greyProps=[];
+function buildGrey(){
+  const g=new THREE.Group();
+  for(const s of [-1,1]){
+    const leg=new THREE.Group(); leg.position.set(s*.038,.46,0);
+    leg.add(CYL(.016,.24,GREYD,0,-.24,0,6));
+    leg.add(CYL(.013,.22,GREYSK,0,-.46,0,6));
+    const foot=SPH(.026,GREYD,s*.004,-.57,.02); foot.scale.set(1,.55,1.35); leg.add(foot);
+    g.add(leg);
+  }
+  const hip=SPH(.055,GREYD,0,.48,0); hip.scale.set(1.15,.7,.85); g.add(hip);
+  const torso=CYL(.034,.26,GREYSK,0,.50,0,7); torso.scale.set(.9,1,.72); g.add(torso);
+  g.add(CYL(.02,.07,GREYD,0,.76,0,6));
+  const head=SPH(.195,GREYSK,0,.98,.01); head.scale.set(1.18,.92,1.02); g.add(head);
+  const chin=SPH(.07,GREYD,0,.86,.06); chin.scale.set(.7,.55,.6); g.add(chin);
+  for(const s of [-1,1]){
+    const eye=SPH(.098,GREYE,s*.078,1.005,.16); eye.scale.set(1.32,.52,.38); eye.rotation.z=s*.36; eye.rotation.y=s*-.22; g.add(eye);
+  }
+  for(const s of [-1,1]){
+    const arm=new THREE.Group(); arm.position.set(s*.055,.70,0); arm.rotation.z=s*.18;
+    arm.add(CYL(.012,.24,GREYSK,0,-.24,0,6));
+    arm.add(CYL(.01,.22,GREYD,0,-.46,0,6));
+    const hand=SPH(.02,GREYSK,0,-.58,.01); hand.scale.set(.8,1.15,.7); arm.add(hand);
+    g.add(arm);
+  }
+  g.userData.grey=true;
+  g.updateMatrixWorld(true);
+  const box=new THREE.Box3().setFromObject(g), h=Math.max(.2,box.max.y-box.min.y);
+  g.scale.multiplyScalar(1.20/h);
+  g.updateMatrixWorld(true);
+  const fitted=new THREE.Box3().setFromObject(g);
+  g.position.y-=fitted.min.y;
+  const wrap=new THREE.Group(); wrap.add(g); wrap.userData.grey=true;
+  return wrap;
+}
+function buildGreyTank(){
+  const g=new THREE.Group();
+  g.add(CYL(.78,.1,MT.concreteD,0,0,0,12));
+  g.add(CYL(.68,.08,MT.steel,0,.10,0,12));
+  g.add(CYL(.50,1.62,TANKLIQ,0,.20,0,16));
+  const glass=mesh(new THREE.CylinderGeometry(.58,.58,1.92,18,1,true),TANKGLASS,0,1.16,0);
+  glass.castShadow=false; glass.renderOrder=3; g.add(glass);
+  g.add(CYL(.62,.09,MT.steel,0,2.08,0,14));
+  g.add(CYL(.18,.08,MT.dark,0,2.17,0,10));
+  for(const s of [-1,1]) g.add(CYL(.035,.55,MT.copper,s*.62,.18,0,6));
+  const alien=buildGrey();
+  alien.scale.multiplyScalar(.82);
+  alien.rotation.y=Math.PI*.78; alien.rotation.z=.16; alien.rotation.x=-.06;
+  alien.position.set(.04,.72,.06);
+  g.add(alien);
+  const bubbles=[];
+  for(let i=0;i<6;i++){
+    const b=mesh(new THREE.SphereGeometry(.028+(i%3)*.01,7,6),TANKBUB,((i%3)-1)*.12,.4+i*.18,((i%2)? .1:-.08));
+    b.castShadow=false; g.add(b); bubbles.push(b);
+  }
+  g.userData.tank={alien,bubbles,t:Math.random()*4,baseY:.72};
+  addContact(g,1.7,1.7);
+  return g;
+}
+function clearGreyProps(){for(const p of greyProps)scene.remove(p.mesh); greyProps.length=0}
+function placeGrey(x,z){
+  const m=buildGrey(); m.position.set(x,hgt(x,z),z); m.rotation.y=Math.PI*.78; scene.add(m); addContact(m,.55,.7);
+  greyProps.push({kind:'grey',mesh:m,x,z}); return greyProps.length-1;
+}
+function placeGreyTank(x,z){
+  const m=buildGreyTank(); m.position.set(x,hgt(x,z),z); scene.add(m);
+  greyProps.push({kind:'tank',mesh:m,x,z}); return greyProps.length-1;
+}
+function updGreyProps(dt){
+  for(const p of greyProps){
+    const tank=p.mesh.userData.tank; if(!tank)continue;
+    tank.t+=dt;
+    tank.alien.position.y=tank.baseY+Math.sin(tank.t*1.05)*.055;
+    tank.alien.rotation.z=.16+Math.sin(tank.t*.65)*.05;
+    for(let i=0;i<tank.bubbles.length;i++){
+      const b=tank.bubbles[i];
+      b.position.y+=dt*(.16+i*.015);
+      if(b.position.y>1.85)b.position.y=.38;
+    }
+  }
+}
+function previewGreys(){
+  if($('intro')&&!$('intro').hidden){showMode(false);$('start').click()}
+  clearGreyProps();
+  const hq=ents.find(e=>!e.dead&&e.team===ME&&e.type==='hq');
+  let x=(hq?hq.x:14)+5.5, z=(hq?hq.z:14)-5.5;
+  const hx=hq?hq.x:14, hz=hq?hq.z:14;
+  for(const [dx,dz] of [[6,-5],[5,-7],[-2,6],[7,3],[-7,-2]]){
+    const tx=w2t(hx+dx), ty=w2t(hz+dz);
+    if(inb(tx,ty)&&!blocked(tx,ty)&&!blocked(tx+2,ty)&&!blocked(tx,ty+1)&&ore[idx(tx,ty)]<=0&&ore[idx(tx+2,ty)]<=0){x=t2w(tx); z=t2w(ty); break}
+  }
+  placeGrey(x,z);
+  placeGreyTank(x+2.4,z+.2);
+  if(hq)addUnit('rifle',ME,x+1.15,z+.15);
+  target.set(x+1.2,0,z); camH=8; applyCam();
+  return greyProps.map(p=>({kind:p.kind,x:+p.x.toFixed(2),z:+p.z.toFixed(2)}));
+}
 window.CD={
   state(){return {me:ME,role:NET.role,code:NET.code,started:NET.started,on:NET.on,time,over,cash:[cash[0],cash[1]],
     ents:ents.filter(e=>!e.dead).map(e=>({id:e.id,type:e.type,team:e.team,k:e.k,x:+e.x.toFixed(2),z:+e.z.toFixed(2),hp:Math.round(e.hp)}))}},
@@ -3476,8 +3580,18 @@ window.CD={
   nests(){return nests.map(n=>({x:+n.x.toFixed(2),z:+n.z.toFixed(2)}))},
   hurtId(id,dmg){const e=byId(id);if(e)hurt(e,dmg||9999,{team:ME,k:'u',dead:false});return e?Math.round(e.hp):null},
   spawnNear(type,dx,dz){const hq=ents.find(e=>!e.dead&&e.team===ME&&e.type==='hq'); if(!hq||!DEF[type])return null; const e=addUnit(type,ME,hq.x+(dx||0),hq.z+(dz||0)); return e?e.id:null},
-  heights(){const out={}; for(const e of ents){if(e.dead||!e.mesh)continue; e.mesh.updateMatrixWorld(true); const b=new THREE.Box3().setFromObject(e.mesh); out[e.type+':'+e.id]={h:+(b.max.y-b.min.y).toFixed(3),r:e.rad,top:e.def.top,sight:e.def.sight||6}} return out}
+  heights(){const out={}; for(const e of ents){if(e.dead||!e.mesh)continue; e.mesh.updateMatrixWorld(true); const b=new THREE.Box3().setFromObject(e.mesh); out[e.type+':'+e.id]={h:+(b.max.y-b.min.y).toFixed(3),r:e.rad,top:e.def.top,sight:e.def.sight||6}} return out},
+  buildGrey(){return buildGrey()},
+  buildGreyTank(){return buildGreyTank()},
+  spawnGrey(x,z){return placeGrey(x??0,z??0)},
+  spawnGreyTank(x,z){return placeGreyTank(x??0,z??0)},
+  previewGreys(){return previewGreys()},
+  greyProps(){return greyProps.map(p=>{p.mesh.updateMatrixWorld(true); const b=new THREE.Box3().setFromObject(p.mesh); return {kind:p.kind,x:+p.x.toFixed(2),z:+p.z.toFixed(2),h:+(b.max.y-b.min.y).toFixed(3)}})}
 };
+(function bootGreyPreview(){
+  if(new URLSearchParams(location.search).get('preview')!=='greys')return;
+  previewGreys();
+})();
 
 requestAnimationFrame(frame);
 </script>
