@@ -1025,6 +1025,129 @@ function finishTerrain(){
   nTex.needsUpdate=rTex.needsUpdate=aTex.needsUpdate=true; maskLavaGlow();
 }
 const oreG=new THREE.OctahedronGeometry(.2,0);
+/* instance scattering: cristais, pedras e árvores em InstancedMesh */
+const _idummy=new THREE.Object3D();
+const decorBatches=[], oreSlot=new Array(N*N);
+function xformGeo(geo,px,py,pz,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0){
+  const g=geo.index?geo.toNonIndexed():geo.clone();
+  const m=new THREE.Matrix4(), q=new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz));
+  m.compose(new THREE.Vector3(px,py,pz),q,new THREE.Vector3(sx,sy,sz)); g.applyMatrix4(m); return g;
+}
+function mergeGeos(list){
+  let n=0; const geos=list.map(g=>{const gg=g.index?g.toNonIndexed():g;n+=gg.attributes.position.count;return gg});
+  const pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2); let o=0;
+  for(const g of geos){pos.set(g.attributes.position.array,o*3);if(g.attributes.normal)nor.set(g.attributes.normal.array,o*3);if(g.attributes.uv)uv.set(g.attributes.uv.array,o*2);o+=g.attributes.position.count}
+  const out=new THREE.BufferGeometry(); out.setAttribute('position',new THREE.BufferAttribute(pos,3)); out.setAttribute('normal',new THREE.BufferAttribute(nor,3)); out.setAttribute('uv',new THREE.BufferAttribute(uv,2)); out.computeBoundingSphere(); return out;
+}
+const ORE_CLUSTER=mergeGeos([[-.2,-.15,.9],[.18,-.05,1.15],[0,.22,.8]].map(([dx,dz,s])=>xformGeo(oreG,dx,.22*s,dz,s,s*1.7,s,0,dx*9,0)));
+const ROCK_GEO=new THREE.DodecahedronGeometry(1,0);
+const TRUNK_GEO=new THREE.CylinderGeometry(.07,.07,.3,5); TRUNK_GEO.translate(0,.15,0);
+const PINE1_GEO=new THREE.ConeGeometry(.42,.8,6); PINE1_GEO.translate(0,.65,0);
+const PINE2_GEO=new THREE.ConeGeometry(.3,.65,6); PINE2_GEO.translate(0,1.1,0);
+const SNOWCAP_GEO=new THREE.ConeGeometry(.17,.3,6); SNOWCAP_GEO.translate(0,1.36,0);
+const CACTUS_GEO=mergeGeos([
+  xformGeo(new THREE.CylinderGeometry(.1,.1,.85,7),0,.425,0),
+  xformGeo(new THREE.CylinderGeometry(.06,.06,.35,6),.22,.525,0),
+  xformGeo(new THREE.CylinderGeometry(.06,.06,.3,6),-.2,.4,0),
+  xformGeo(new THREE.BoxGeometry(.2,.08,.08),.12,.36,0),
+  xformGeo(new THREE.BoxGeometry(.2,.08,.08),-.12,.26,0)
+]);
+const CACTUS_BUD=new THREE.SphereGeometry(.06,10,8); CACTUS_BUD.translate(0,.9,0);
+const VENT_GEO=mergeGeos([
+  xformGeo(new THREE.CylinderGeometry(.055,.055,1,5),0,.5,0),
+  xformGeo(new THREE.CylinderGeometry(.055,.055,.5,5),-.18,.7,0,1,1,1,0,0,.8),
+  xformGeo(new THREE.CylinderGeometry(.055,.055,.45,5),.17,.675,0,1,1,1,0,0,-.7)
+]);
+const VENT_FLAME=new THREE.SphereGeometry(.05,10,8); VENT_FLAME.translate(0,1.02,0);
+function makeBatch(geo,material,cap){
+  const mesh=new THREE.InstancedMesh(geo,material,Math.max(1,cap));
+  mesh.castShadow=true; mesh.receiveShadow=true; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.count=0; scene.add(mesh);
+  const batch={mesh,items:[],cap:Math.max(1,cap)}; decorBatches.push(batch); return batch;
+}
+function maybeBatch(geo,material,cap){return cap>0?makeBatch(geo,material,cap):{mesh:null,items:[],cap:0}}
+function writeInst(batch,idx,it){
+  _idummy.position.set(it.x,it.y,it.z); _idummy.rotation.set(it.rx,it.ry,it.rz); _idummy.scale.set(it.sx*it.s,it.sy*it.s,it.sz*it.s);
+  _idummy.updateMatrix(); batch.mesh.setMatrixAt(idx,_idummy.matrix);
+}
+function flushBatch(batch){
+  if(!batch||!batch.mesh)return; let n=0;
+  for(const it of batch.items){if(it.dead||!it.on||it.s<=0)continue; writeInst(batch,n,it); n++}
+  batch.mesh.count=n; batch.mesh.instanceMatrix.needsUpdate=true;
+}
+function pushInst(batch,it){
+  if(!batch||!batch.mesh)return -1;
+  const idx=batch.items.length; if(idx>=batch.cap)return -1;
+  batch.items.push(it); flushBatch(batch); return idx;
+}
+function syncDecorFog(){
+  for(const b of decorBatches){
+    if(!b.mesh)continue;
+    for(const it of b.items)it.on=vis[it.i]>0;
+    flushBatch(b);
+  }
+}
+function setOreScale(i,s){
+  const sl=oreSlot[i]; if(!sl)return; sl.s=s; sl.on=vis[i]>0; flushBatch(sl.batch);
+  oreMesh[i]=sl;
+}
+function clearOreInst(i){
+  const sl=oreSlot[i]; if(!sl)return; sl.s=0; sl.on=false; sl.dead=true; flushBatch(sl.batch);
+  oreSlot[i]=null; oreMesh[i]=null;
+}
+function addOreInst(i,scale){
+  const x=i%N,y=(i/N)|0, col=(x*5+y*3)%3;
+  let batch=decorBatches.find(b=>b.ore===col);
+  if(!batch){batch=makeBatch(ORE_CLUSTER,ORES[col],320); batch.ore=col}
+  const it={i,x:t2w(x),y:hgt(t2w(x),t2w(y)),z:t2w(y),rx:0,ry:0,rz:0,sx:1,sy:1,sz:1,s:scale,on:true};
+  const idx=pushInst(batch,it); if(idx<0)return;
+  const sl={batch,idx,i,x:it.x,y:it.y,z:it.z,rx:0,ry:0,rz:0,sx:1,sy:1,sz:1,s:scale,on:it.on,dead:false};
+  batch.items[idx]=sl; oreSlot[i]=sl; oreMesh[i]=sl;
+}
+function buildDecorInstances(){
+  decorBatches.length=0; oreSlot.fill(null); decor.length=0;
+  const oreN=[0,0,0], rockN=ROCKM.map(()=>0), pineN=PINEM.map(()=>0);
+  let snow=0,cactus=0,vent=0,plainPine=0;
+  for(let i=0;i<N*N;i++){
+    const x=i%N,y=(i/N)|0;
+    if(ore[i]>0)oreN[(x*5+y*3)%3]++;
+    else if(rock[i]===1){
+      if(MAP==='inferno'&&nz(x*.7,y*.7)<=0)vent++;
+      else if(MAP==='deserto'&&(x+y)%2)cactus++;
+      else if(MAP==='neve'&&nz(x*.7,y*.7)<=0)snow++;
+      else if(nz(x*.7,y*.7)>0)rockN[(x*3+y)%3]++;
+      else {plainPine++; pineN[(x+y*2)%3]++}
+    }
+  }
+  const oreB=oreN.map((n,c)=>{const b=makeBatch(ORE_CLUSTER,ORES[c],Math.max(n+48,8)); b.ore=c; return b});
+  const rockB=rockN.map((n,c)=>maybeBatch(ROCK_GEO,ROCKM[c],n));
+  const trunkB=maybeBatch(TRUNK_GEO,MT.trunk,plainPine+snow);
+  const pineB=pineN.map((n,c)=>maybeBatch(PINE1_GEO,PINEM[c],n));
+  const pine2B=pineN.map((n,c)=>maybeBatch(PINE2_GEO,PINEM[c],n));
+  const snowB=maybeBatch(PINE1_GEO,SNOWPINE,snow), snow2B=maybeBatch(PINE2_GEO,SNOWPINE,snow), snow3B=maybeBatch(SNOWCAP_GEO,MT.white,snow);
+  const cactusB=maybeBatch(CACTUS_GEO,PINEM[2],cactus), budB=maybeBatch(CACTUS_BUD,FLOW[0],cactus);
+  const ventB=maybeBatch(VENT_GEO,MT.dark,vent), flameB=maybeBatch(VENT_FLAME,MT.flame,vent);
+  for(let i=0;i<N*N;i++){
+    const x=i%N,y=(i/N)|0, wx=t2w(x), wz=t2w(y), wy=hgt(wx,wz);
+    if(ore[i]>0){
+      addOreInst(i,1); decor.push({i});
+    }else if(rock[i]===1){
+      const base={i,x:wx,y:wy,z:wz,rx:0,ry:0,rz:0,sx:1,sy:1,sz:1,s:1,on:true};
+      if(MAP==='inferno'&&nz(x*.7,y*.7)<=0){pushInst(ventB,{...base});pushInst(flameB,{...base})}
+      else if(MAP==='deserto'&&(x+y)%2){pushInst(cactusB,{...base});pushInst(budB,{...base})}
+      else if(MAP==='neve'&&nz(x*.7,y*.7)<=0){pushInst(trunkB,{...base});pushInst(snowB,{...base});pushInst(snow2B,{...base});pushInst(snow3B,{...base})}
+      else if(nz(x*.7,y*.7)>0){
+        const r=.38+rnd()*.25, it={...base,y:wy+r*.6,rx:rnd()*3,ry:rnd()*3,rz:0,sx:r,sy:r*.8,sz:r};
+        pushInst(rockB[(x*3+y)%3],it);
+      }else{
+        const sc=.85+rnd()*.5, it={...base,sx:sc,sy:sc,sz:sc}, c=(x+y*2)%3;
+        pushInst(trunkB,{...it}); pushInst(pineB[c],{...it}); pushInst(pine2B[c],{...it});
+      }
+      decor.push({i});
+    }
+  }
+  syncDecorFog();
+}
 function buildMap(){
 seed=11;
 const M=MAPS[MAP]; M.fields.forEach(f=>field(...f));
@@ -1039,22 +1162,7 @@ slab.material.color.set(M.slab);
 for(let y=0;y<N;y++)for(let x=0;x<N;x++)paint(x,y);
 flushTerrain(); fcx.drawImage(tc,0,0); tex.needsUpdate=true; finishTerrain();
 lavaLite.intensity=lavaLite2.intensity=lavaLite3.intensity=0;
-for(let i=0;i<N*N;i++){
-  const x=i%N,y=(i/N)|0;
-  if(ore[i]>0){
-    const g=new THREE.Group(); g.position.set(t2w(x),hgt(t2w(x),t2w(y)),t2w(y));
-    [[-.2,-.15,.9],[.18,-.05,1.15],[0,.22,.8]].forEach(([dx,dz,s])=>{const c=mesh(oreG,ORES[(x*5+y*3)%3],dx,.22*s,dz);c.scale.set(s,s*1.7,s);c.rotation.y=dx*9;g.add(c)});
-    g.scale.setScalar(1); scene.add(g); oreMesh[i]=g; decor.push({o:g,i});
-  }else if(rock[i]===1){
-    const g=new THREE.Group(); g.position.set(t2w(x),hgt(t2w(x),t2w(y)),t2w(y));
-    if(MAP==='inferno'&&nz(x*.7,y*.7)<=0){const D=MT.dark;for(const [a,h,px] of [[0,1,0],[.8,.5,-.18],[-.7,.45,.17]]){const b=CYL(.055,h,D,px,a?.45:0,0,5);b.rotation.z=a;g.add(b)}g.add(SPH(.05,MT.flame,0,1.02,0))}
-    else if(MAP==='deserto'&&(x+y)%2){const G=PINEM[2];g.add(CYL(.1,.85,G,0,0,0,7),CYL(.06,.35,G,.22,.35,0,6),CYL(.06,.3,G,-.2,.25,0,6),BOX(.2,.08,.08,G,.12,.32,0),BOX(.2,.08,.08,G,-.12,.22,0),SPH(.06,FLOW[0],0,.9,0))}
-    else if(MAP==='neve'&&nz(x*.7,y*.7)<=0){g.add(CYL(.07,.3,MT.trunk,0,0,0,5),mesh(new THREE.ConeGeometry(.42,.8,6),SNOWPINE,0,.65,0),mesh(new THREE.ConeGeometry(.3,.65,6),SNOWPINE,0,1.1,0),mesh(new THREE.ConeGeometry(.17,.3,6),MT.white,0,1.36,0))}
-    else if(nz(x*.7,y*.7)>0){const r=.38+rnd()*.25;const m=mesh(new THREE.DodecahedronGeometry(r,0),ROCKM[(x*3+y)%3],0,r*.6,0);m.rotation.set(rnd()*3,rnd()*3,0);m.scale.y=.8;g.add(m)}
-    else{g.add(CYL(.07,.3,MT.trunk,0,0,0,5));const c1=mesh(new THREE.ConeGeometry(.42,.8,6),PINEM[(x+y*2)%3],0,.65,0),c2=mesh(new THREE.ConeGeometry(.3,.65,6),PINEM[(x+y*2)%3],0,1.1,0);g.add(c1,c2);g.scale.setScalar(.85+rnd()*.5)}
-    scene.add(g); decor.push({o:g,i});
-  }
-}
+buildDecorInstances();
 
 }
 
@@ -1316,7 +1424,7 @@ function nearestDepot(u){
   for(const b of ents){if(b.dead||b.k!=='b'||b.team!==u.team||(b.type!=='refinery'&&b.type!=='hq'))continue;const d=dist(u,b);if(d<bd){bd=d;best=b}}
   return best;
 }
-function depleteOre(i){ore[i]=0;if(oreMesh[i]){scene.remove(oreMesh[i]);oreMesh[i]=null}paint(i%N,(i/N)|0);flushTerrain();fcx.drawImage(tc,0,0);tex.needsUpdate=true}
+function depleteOre(i){ore[i]=0;if(oreMesh[i])clearOreInst(i);paint(i%N,(i/N)|0);flushTerrain();fcx.drawImage(tc,0,0);tex.needsUpdate=true}
 function updateHarvester(u,dt){
   const h=u.h,d=u.def; h.wait=Math.max(0,h.wait-dt);
   if(u.order.type==='move'){stepMove(u,dt);if(!u.path.length){u.order={type:'harvest'};h.state='find'}return}
@@ -1331,7 +1439,7 @@ function updateHarvester(u,dt){
     case 'go':stepMove(u,dt);if(!u.path.length)h.state=ore[idx(h.tile.x,h.tile.y)]>0?'mine':'find';break;
     case 'mine':{
       const i=idx(h.tile.x,h.tile.y),take=Math.min(ore[i],50*dt,d.cap-h.load); h.load+=take;ore[i]-=take;
-      if(oreMesh[i])oreMesh[i].scale.setScalar(.45+.55*ore[i]/400);
+      if(oreMesh[i])setOreScale(i,.45+.55*ore[i]/400);
       if(ore[i]<=.01){depleteOre(i);h.pref=null;h.state=h.load>=d.cap*.85?'ret':'find'}
       else if(h.load>=d.cap-.01)h.state='ret';
       break}
@@ -1868,7 +1976,7 @@ function updFog(){
   const d=fogImg.data; for(let i=0;i<N*N;i++){d[i*4]=4;d[i*4+1]=7;d[i*4+2]=10;d[i*4+3]=vis[i]===2?0:vis[i]===1?125:255}
   fogX.putImageData(fogImg,0,0);
   fcx.imageSmoothingEnabled=true; fcx.drawImage(tc,0,0); fcx.drawImage(fogS,0,0,N*TS,N*TS); tex.needsUpdate=true; maskLavaGlow(); syncFogCover(); setLavaLights(.5);
-  for(const o of decor)o.o.visible=vis[o.i]>0;
+  syncDecorFog();
   for(const e of ents){
     if(e.dead||e.team===ME)continue; const v=vis[idx(clamp(w2t(e.x),0,N-1),clamp(w2t(e.z),0,N-1))]===2;
     if(v)e.seen=true; e.mesh.visible=e.k==='b'?!!e.seen:v;
@@ -2057,14 +2165,12 @@ function pickCrate(c,u){
   if(t===ME){toast('Caixa: '+msg);sfx('ready')}
 }
 function addOreMesh(i){
-  const x=i%N,y=(i/N)|0,g=new THREE.Group(); g.position.set(t2w(x),hgt(t2w(x),t2w(y)),t2w(y));
-  [[-.2,-.15,.9],[.18,-.05,1.15],[0,.22,.8]].forEach(([dx,dz,sc])=>{const c=mesh(oreG,ORES[(x*5+y*3)%3],dx,.22*sc,dz);c.scale.set(sc,sc*1.7,sc);c.rotation.y=dx*9;g.add(c)});
-  g.scale.setScalar(.45); g.visible=vis[i]>0; scene.add(g); oreMesh[i]=g; decor.push({o:g,i});
+  addOreInst(i,.45); decor.push({i});
 }
 let growT=4;
 function updGrowth(dt){
   growT-=dt; if(growT>0)return; growT=4; let count=0;
-  for(let i=0;i<N*N;i++){if(ore[i]>0){count++;if(ore[i]<400){ore[i]=Math.min(400,ore[i]+8);if(oreMesh[i])oreMesh[i].scale.setScalar(.45+.55*ore[i]/400)}}}
+  for(let i=0;i<N*N;i++){if(ore[i]>0){count++;if(ore[i]<400){ore[i]=Math.min(400,ore[i]+8);if(oreMesh[i])setOreScale(i,.45+.55*ore[i]/400)}}}
   if(count>260)return;
   const cand=[]; for(let i=0;i<N*N;i++)if(ore[i]>=380)cand.push(i);
   for(let k=0;k<2&&cand.length;k++){
@@ -2589,9 +2695,9 @@ function applySnap(s){
   constructs[0]=s.cons[0]; constructs[1]=s.cons[1];
   const setOre=(i,v)=>{
     const prev=ore[i]; if(prev===v)return; ore[i]=v;
-    if(v<=0){if(oreMesh[i]){scene.remove(oreMesh[i]);oreMesh[i]=null;paint(i%N,(i/N)|0);flushTerrain();fcx.drawImage(tc,0,0);tex.needsUpdate=true}}
+    if(v<=0){if(oreMesh[i]){clearOreInst(i);paint(i%N,(i/N)|0);flushTerrain();fcx.drawImage(tc,0,0);tex.needsUpdate=true}}
     else if(!oreMesh[i]&&prev<=0)addOreMesh(i);
-    else if(oreMesh[i])oreMesh[i].scale.setScalar(.45+.55*v/400);
+    else if(oreMesh[i])setOreScale(i,.45+.55*v/400);
   };
   if(s.ore){for(let i=0;i<N*N;i++)setOre(i,s.ore[i]||0)}
   else if(s.oreD){for(let j=0;j<s.oreD.length;j+=2)setOre(s.oreD[j],s.oreD[j+1])}
