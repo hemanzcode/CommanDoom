@@ -16,7 +16,9 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--dim);font:500 12px va
 .map{display:flex;flex-direction:column;gap:2px;text-align:left;padding:8px 10px;background:var(--panel2);border:1px solid var(--line);border-left:6px solid var(--c);color:var(--fg);cursor:pointer;font:400 11px/1.3 var(--display)}
 .map b{font-size:13px}.map.on{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
 .map:focus-visible{outline:2px solid #fff;outline-offset:2px}
-#app #intro{background:radial-gradient(ellipse at 50% 115%,#8a2408 0%,#2a0a05 45%,#0d0606 75%)}
+#app #intro{background:linear-gradient(180deg,rgba(12,6,5,.72) 0%,rgba(18,7,5,.86) 100%),url('assets/cover.jpg') center/cover no-repeat}
+#app #intro::before{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px);z-index:0}
+#app #intro .menu{position:relative;z-index:1;background:linear-gradient(180deg,rgba(24,13,10,.95),rgba(14,8,7,.97));border:4px solid #5c3220;box-shadow:inset 0 0 0 2px #8a4b2c,inset 0 0 28px rgba(0,0,0,.75),0 0 0 4px #1c0e0a,0 24px 60px rgba(0,0,0,.85)}
 .menu h2{font-size:38px;letter-spacing:.06em;text-transform:uppercase;color:#ff7a2a;text-shadow:0 0 14px #c0280a,0 3px 0 #3a0a02;text-align:center}
 #stage::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 110px 20px rgba(120,20,0,.55)}
 #grade{position:absolute;inset:0;pointer-events:none;z-index:1;background:linear-gradient(180deg,rgba(255,150,80,.07),rgba(40,10,6,.16) 70%,rgba(10,4,4,.22));mix-blend-mode:soft-light}
