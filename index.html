@@ -339,7 +339,9 @@ html.touch #fsBtn{display:inline-block}
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.3/dist/mqtt.min.js"></script>
 <script>
 "use strict";
-const N=64, TS=8, SQ=0.643;
+const N=64, SQ=0.643;
+const GFXLOW=(()=>{try{return document.documentElement.classList.contains('touch')||matchMedia('(pointer:coarse)').matches}catch(e){return false}})();
+const TS=8;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const idx=(x,y)=>y*N+x, inb=(x,y)=>x>=0&&y>=0&&x<N&&y<N;
 const t2w=t=>t-N/2+.5, w2t=w=>Math.floor(w+N/2);
@@ -419,55 +421,83 @@ function applyCam(){
   const a=W/H; cam.left=-camH*a/2; cam.right=camH*a/2; cam.top=camH/2; cam.bottom=-camH/2; cam.updateProjectionMatrix();
   cam.position.copy(target).add(CAMOFF); cam.lookAt(target); if(shake>0&&!paused){cam.position.x+=(Math.random()-.5)*shake;cam.position.y+=(Math.random()-.5)*shake} cam.updateMatrixWorld();
 }
-scene.add(new THREE.HemisphereLight(0xffb59a,0x3a140c,.4));
-const sun=new THREE.DirectionalLight(0xffd2b0,.8); sun.position.set(-26,46,16); sun.castShadow=true;
-sun.shadow.mapSize.set(COARSE?1024:2048,COARSE?1024:2048); const sc=sun.shadow.camera; sc.left=-46;sc.right=46;sc.top=46;sc.bottom=-46;sc.near=1;sc.far=140; sun.shadow.bias=-.0006;
+scene.add(new THREE.HemisphereLight(0xffc4a6,0x4a160c,.38));
+const sun=new THREE.DirectionalLight(0xffd4b4,.86); sun.position.set(-26,46,16); sun.castShadow=true;
+sun.shadow.mapSize.set(COARSE?1024:2048,COARSE?1024:2048); const sc=sun.shadow.camera; sc.left=-46;sc.right=46;sc.top=46;sc.bottom=-46;sc.near=1;sc.far=140; sun.shadow.bias=-.00045; sun.shadow.normalBias=.03; sun.shadow.radius=COARSE?1:2.2;
 scene.add(sun);
-const rim=new THREE.DirectionalLight(0x5aa8d8,.28); rim.position.set(28,22,-24); scene.add(rim);
+const rim=new THREE.DirectionalLight(0x6eb4e0,.3); rim.position.set(28,22,-24); scene.add(rim);
+const lavaLite=new THREE.PointLight(0xff6a22,0,26,2); lavaLite.position.set(0,2.8,0); scene.add(lavaLite);
+const lavaLite2=new THREE.PointLight(0xff3c12,0,20,2); lavaLite2.position.set(-11,2.2,11); scene.add(lavaLite2);
+const lavaLite3=new THREE.PointLight(0xff5518,0,20,2); lavaLite3.position.set(11,2.2,-11); scene.add(lavaLite3);
 
 /* ---------- materiais e primitivas ---------- */
 /* ---------- PBR: relevo e rugosidade gerados por código + ambiente para reflexos ---------- */
 const PBR=(()=>{
-  const S=128, H=new Float32Array(S*S); let q=7; const rn=()=>(q=(q*16807)%2147483647)/2147483647;
-  const coarse=Array.from({length:256},rn), smooth=t=>t*t*(3-2*t);
-  const val=(x,y)=>{const gx=x/8,gy=y/8,ix=gx|0,iy=gy|0,fx=smooth(gx-ix),fy=smooth(gy-iy),c=(a,b)=>coarse[((b%16)*16+(a%16))];
-    return (c(ix,iy)*(1-fx)+c(ix+1,iy)*fx)*(1-fy)+(c(ix,iy+1)*(1-fx)+c(ix+1,iy+1)*fx)*fy};
-  for(let y=0;y<S;y++)for(let x=0;x<S;x++){const seam=(x%64<2||y%64<2)?-1.1:0, rivet=Math.hypot(x%64-8,y%64-8)<2.5?.8:0; H[y*S+x]=val(x,y)*.7+rn()*.25+seam+rivet}
-  const tex=fn=>{const c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d'),im=g.createImageData(S,S);
-    for(let y=0;y<S;y++)for(let x=0;x<S;x++)im.data.set(fn(x,y),(y*S+x)*4);
-    g.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t};
-  const h=(x,y)=>H[((y+S)%S)*S+((x+S)%S)];
-  const normal=tex((x,y)=>{const nx=(h(x-1,y)-h(x+1,y))*1.6,ny=(h(x,y+1)-h(x,y-1))*1.6,l=Math.hypot(nx,ny,1);return [128+127*nx/l,128+127*ny/l,128+127/l,255]});
-  const rough=tex((x,y)=>{const v=Math.max(0,Math.min(255,205+val(x,y)*50+(H[y*S+x]<-.2?40:0)-rn()*30));return [v,v,v,255]});
-  return {normal,rough};
+  const S=GFXLOW?64:128, smooth=t=>t*t*(3-2*t);
+  const mk=seed0=>{let q=seed0; const rn=()=>(q=(q*16807)%2147483647)/2147483647;
+    const coarse=Array.from({length:256},rn);
+    const val=(x,y,sc=8)=>{const gx=x/sc,gy=y/sc,ix=gx|0,iy=gy|0,fx=smooth(gx-ix),fy=smooth(gy-iy),c=(a,b)=>coarse[((b%16)*16+(a%16))];
+      return (c(ix,iy)*(1-fx)+c(ix+1,iy)*fx)*(1-fy)+(c(ix,iy+1)*(1-fx)+c(ix+1,iy+1)*fx)*fy};
+    return {rn,val}};
+  const pack=(H,val,rn,nStr,roughFn)=>{
+    const tex=fn=>{const c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d'),im=g.createImageData(S,S);
+      for(let y=0;y<S;y++)for(let x=0;x<S;x++)im.data.set(fn(x,y),(y*S+x)*4);
+      g.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=GFXLOW?2:4;return t};
+    const h=(x,y)=>H[((y+S)%S)*S+((x+S)%S)];
+    const normal=tex((x,y)=>{const nx=(h(x-1,y)-h(x+1,y))*nStr,ny=(h(x,y+1)-h(x,y-1))*nStr,l=Math.hypot(nx,ny,1);return [128+127*nx/l,128+127*ny/l,128+127/l,255]});
+    const rough=tex((x,y)=>{const v=Math.max(0,Math.min(255,roughFn(x,y,H[y*S+x],val,rn)));return [v,v,v,255]});
+    return {normal,rough};
+  };
+  const metal=(()=>{const {rn,val}=mk(7), H=new Float32Array(S*S);
+    for(let y=0;y<S;y++)for(let x=0;x<S;x++){const seam=(x%(S/2)<2||y%(S/2)<2)?-1.1:0, rivet=Math.hypot(x%(S/2)-8,y%(S/2)-8)<2.5?.8:0; H[y*S+x]=val(x,y)*.7+rn()*.25+seam+rivet}
+    return pack(H,val,rn,1.6,(x,y,hv,val,rn)=>205+val(x,y)*50+(hv<-.2?40:0)-rn()*30)})();
+  const concrete=(()=>{const {rn,val}=mk(19), H=new Float32Array(S*S);
+    for(let y=0;y<S;y++)for(let x=0;x<S;x++){const pit=rn()>.965?-.7:0; H[y*S+x]=val(x,y,6)*.55+val(x,y,3)*.3+rn()*.18+pit}
+    return pack(H,val,rn,1.35,(x,y,hv,val,rn)=>228+val(x,y,5)*22-rn()*18)})();
+  const rock=(()=>{const {rn,val}=mk(41), H=new Float32Array(S*S);
+    for(let y=0;y<S;y++)for(let x=0;x<S;x++){const crack=Math.abs(val(x,y,5)-.5)<.045?-.9:0; H[y*S+x]=val(x,y,7)*.8+val(x,y,3)*.35+rn()*.2+crack}
+    return pack(H,val,rn,1.8,(x,y,hv,val,rn)=>236+val(x,y)*16-rn()*12)})();
+  const paint=(()=>{const {rn,val}=mk(73), H=new Float32Array(S*S);
+    for(let y=0;y<S;y++)for(let x=0;x<S;x++)H[y*S+x]=val(x,y,10)*.35+rn()*.12;
+    return pack(H,val,rn,.7,(x,y,hv,val,rn)=>188+val(x,y)*28-rn()*16)})();
+  const crystal=(()=>{const {rn,val}=mk(97), H=new Float32Array(S*S);
+    for(let y=0;y<S;y++)for(let x=0;x<S;x++){const facet=((x*3+y*5)%17)/17; H[y*S+x]=facet*.8+val(x,y,4)*.25}
+    return pack(H,val,rn,.9,(x,y)=>70+((x*5+y*3)%11)*4)})();
+  return {metal,concrete,rock,paint,crystal,normal:metal.normal,rough:metal.rough};
 })();
 { const env=new THREE.Scene(); env.background=new THREE.Color(0x3a1a14);
   const panel=(c,w,hh,x,y,z)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,hh),new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);env.add(m)};
   panel(0xfff1dc,14,14,-8,14,6); panel(0x9fc4ff,20,7,12,6,8); panel(0xff5a18,40,8,0,-7,-12); panel(0xff8a3a,16,5,-14,1,-6);
   const pm=new THREE.PMREMGenerator(R); scene.environment=pm.fromScene(env,.03).texture; pm.dispose(); }
 R.toneMapping=THREE.ACESFilmicToneMapping; R.toneMappingExposure=.95;
-const mat=(c,o={})=>{const m=new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.72,metalness:.25,flatShading:true,normalMap:PBR.normal,roughnessMap:PBR.rough,envMapIntensity:.72},o));m.normalScale.set(.75,.75);if(o.emissive){m.toneMapped=false;m.envMapIntensity=.12}return m};
+const SURF_NS={metal:.78,concrete:.82,rock:1.08,paint:.42,crystal:.38};
+const mat=(c,o={})=>{const surf=o.surf||'metal', maps=PBR[surf]||PBR.metal, opt=Object.assign({color:c,roughness:.72,metalness:.25,flatShading:surf!=='crystal',normalMap:maps.normal,roughnessMap:maps.rough,envMapIntensity:.72},o);
+  delete opt.surf; const m=new THREE.MeshStandardMaterial(opt); const ns=SURF_NS[surf]||.75; m.normalScale.set(ns,ns); if(o.emissive){m.toneMapped=false;m.envMapIntensity=surf==='crystal'?.55:.12} return m};
 const MT={steel:mat(0x7a8791),dark:mat(0x38424a),mid:mat(0x56626b),glass:mat(0x10202a,{emissive:0x0b3a4a,roughness:.3}),
-  team:[mat(0x35d0ff,{emissive:0x0c4d63,roughness:.5}),mat(0xff6a3a,{emissive:0x6a210a,roughness:.5})],
-  rock:mat(0x59605a),pine:mat(0x2d4a34),trunk:mat(0x4a3a2c),ore:mat(0x4ff0d0,{emissive:0x1a9c88,roughness:.3})};
+  team:[mat(0x35d0ff,{emissive:0x0c4d63,roughness:.5,surf:'paint'}),mat(0xff6a3a,{emissive:0x6a210a,roughness:.5,surf:'paint'})],
+  rock:mat(0x59605a,{surf:'rock',roughness:.96,metalness:.04}),pine:mat(0x2d4a34,{surf:'paint'}),trunk:mat(0x4a3a2c,{surf:'rock',roughness:.92,metalness:.04}),ore:mat(0x4ff0d0,{emissive:0x1ad4b4,emissiveIntensity:.85,roughness:.16,metalness:.08,surf:'crystal',envMapIntensity:1.05})};
 const mesh=(g,m,x=0,y=0,z=0)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;return o};
+const blobC=document.createElement('canvas'); blobC.width=blobC.height=64;
+{const g=blobC.getContext('2d'),grd=g.createRadialGradient(32,32,3,32,32,30);grd.addColorStop(0,'rgba(0,0,0,.58)');grd.addColorStop(.52,'rgba(0,0,0,.22)');grd.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=grd;g.fillRect(0,0,64,64)}
+const blobMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(blobC),transparent:true,depthWrite:false,opacity:GFXLOW?.72:.9});
+function addContact(mesh,sx,sz){const p=new THREE.Mesh(new THREE.PlaneGeometry(sx,sz),blobMat);p.rotation.x=-Math.PI/2;p.position.y=.028;p.renderOrder=1;mesh.add(p)}
 const BOX=(w,h,d,m,x=0,y=0,z=0)=>mesh(new THREE.BoxGeometry(w,h,d),m,x,y+h/2,z);
 const CYL=(r,h,m,x=0,y=0,z=0,s=14)=>mesh(new THREE.CylinderGeometry(r,r,h,s),m,x,y+h/2,z);
 const SPH=(r,m,x=0,y=0,z=0)=>mesh(new THREE.SphereGeometry(r,10,8),m,x,y,z);
 
 /* ---------- paleta ampliada e materiais ---------- */
 Object.assign(MT,{
-  concrete:mat(0x9a9c98,{roughness:.9,metalness:.05}),concreteD:mat(0x5d6160,{roughness:.9,metalness:.05}),slate:mat(0x47423e,{roughness:.85}),
-  rust:mat(0x8a4b2d,{roughness:.9,metalness:.15}),copper:mat(0xb8733a,{metalness:.65,roughness:.4}),hazard:mat(0xe3a820,{roughness:.6}),
-  white:mat(0xdfe4e6,{roughness:.6}),teal:mat(0x2d8f8a,{roughness:.5,metalness:.3}),olive:mat(0x56633f),sand:mat(0xa08c63,{roughness:1}),
-  rubber:mat(0x1b1f23,{roughness:1,metalness:0}),window:mat(0xffd98a,{emissive:0xb07a20,emissiveIntensity:.8,roughness:.3}),
+  concrete:mat(0x9a9c98,{roughness:.9,metalness:.05,surf:'concrete'}),concreteD:mat(0x5d6160,{roughness:.9,metalness:.05,surf:'concrete'}),slate:mat(0x47423e,{roughness:.85,surf:'concrete'}),
+  rust:mat(0x8a4b2d,{roughness:.9,metalness:.15,surf:'rock'}),copper:mat(0xb8733a,{metalness:.65,roughness:.4}),hazard:mat(0xe3a820,{roughness:.6,surf:'paint'}),
+  white:mat(0xdfe4e6,{roughness:.6,surf:'paint'}),teal:mat(0x2d8f8a,{roughness:.5,metalness:.3,surf:'paint'}),olive:mat(0x56633f,{surf:'paint'}),sand:mat(0xa08c63,{roughness:1,surf:'concrete'}),
+  rubber:mat(0x1b1f23,{roughness:1,metalness:0,surf:'paint'}),window:mat(0xffd98a,{emissive:0xb07a20,emissiveIntensity:.8,roughness:.3}),
   lamp:mat(0xfff3c4,{emissive:0xfff0b0,emissiveIntensity:1}),flame:mat(0xffa030,{emissive:0xff6a10,emissiveIntensity:1})
 });
-const ARMOR=[mat(0xd9e1e6,{metalness:.35,roughness:.5}),mat(0x3d3733,{metalness:.35,roughness:.55})];
+const ARMOR=[mat(0xd9e1e6,{metalness:.35,roughness:.5,surf:'paint'}),mat(0x3d3733,{metalness:.35,roughness:.55,surf:'paint'})];
 const JOINT=[mat(0x39444e,{metalness:.4}),mat(0x2a2522,{metalness:.4})];
 const VISOR=[mat(0x9ff0ff,{emissive:0x35d0ff,emissiveIntensity:.9}),mat(0xffc09a,{emissive:0xff6a3a,emissiveIntensity:.9})];
 const PAL=[{main:MT.concrete,trim:MT.white},{main:MT.slate,trim:MT.rust}];
-const ROCKM=[mat(0x59605a),mat(0x6e665a),mat(0x4a5158)].map(m=>m), PINEM=[mat(0x2d4a34),mat(0x3b5d2c),mat(0x52702f)];
+const ROCKM=[mat(0x59605a,{surf:'rock',roughness:.95,metalness:.04}),mat(0x6e665a,{surf:'rock',roughness:.95,metalness:.04}),mat(0x4a5158,{surf:'rock',roughness:.95,metalness:.04})], PINEM=[mat(0x2d4a34,{surf:'paint'}),mat(0x3b5d2c,{surf:'paint'}),mat(0x52702f,{surf:'paint'})];
 const PIPE=(r,len,m,x,y,z,ax='z')=>{const o=mesh(new THREE.CylinderGeometry(r,r,len,10),m,x,y,z);if(ax==='z')o.rotation.x=Math.PI/2;else if(ax==='x')o.rotation.z=Math.PI/2;return o};
 
 function robot(team,kind){
@@ -624,13 +654,13 @@ Object.assign(MT,{
   dirt:mat(0x4a3d2d,{roughness:1}),camoA:mat(0x6b7a4a,{roughness:1}),camoB:mat(0x9c8b5e,{roughness:1}),camoC:mat(0x4b5a3b,{roughness:1}),
   barrelR:mat(0xb53a2a),barrelB:mat(0x2f6fb5),barrelY:mat(0xe3b22a),
   lampR:mat(0xff5050,{emissive:0xff2020,emissiveIntensity:1.2}),lampG:mat(0x70ff90,{emissive:0x20ff60,emissiveIntensity:.8}),lampA:mat(0xffc040,{emissive:0xff9a10,emissiveIntensity:1}),
-  oreB:mat(0x7fb5ff,{emissive:0x3a64b0,roughness:.3}),oreC:mat(0xb48cff,{emissive:0x5a3aa0,roughness:.3})
+  oreB:mat(0x7fb5ff,{emissive:0x4a78d0,emissiveIntensity:.8,roughness:.16,metalness:.08,surf:'crystal',envMapIntensity:1.05}),oreC:mat(0xb48cff,{emissive:0x6a48c0,emissiveIntensity:.8,roughness:.16,metalness:.08,surf:'crystal',envMapIntensity:1.05})
 });
 const ORES=[MT.ore,MT.oreB,MT.oreC];
 const ACC=[MT.crimson,MT.sky,MT.lime,MT.orange,MT.purple,MT.gold,MT.patina,MT.navy2];
 const CAMO=[MT.camoA,MT.camoB,MT.camoC];
 const FP=[{acc:MT.sky,acc2:MT.gold,deep:MT.navy2},{acc:MT.crimson,acc2:MT.bronze,deep:MT.maroon}];
-Object.assign(ROCKM,[mat(0x7a4f3d),mat(0x5b6b7a),mat(0x8a8576)]);
+Object.assign(ROCKM,[mat(0x7a4f3d,{surf:'rock',roughness:.95,metalness:.04}),mat(0x5b6b7a,{surf:'rock',roughness:.95,metalness:.04}),mat(0x8a8576,{surf:'rock',roughness:.95,metalness:.04})]);
 Object.assign(PINEM,[mat(0xb8651b),mat(0xc99a2a),mat(0x6e8f3a)]);
 
 const _inv=new THREE.Matrix4(),_rel=new THREE.Matrix4(),_nm=new THREE.Matrix3(),_v=new THREE.Vector3();
@@ -802,15 +832,15 @@ for(const [keys,r,m] of [[['chrome'],.22,1],[['steel','gunmetal','mid','dark'],.
 /* ---------- cores e acabamento ---------- */
 const HUE={medic:0xe8e8e8,colossus:0xb89a3c,swarm:0x5d8a3a,buggy:0xe0662a,flamer:0xc0392b,sam:0x4a6fa5,hq:0x3f7fd6,power:0xf2b320,refinery:0x9b5de5,barracks:0x4f9d45,factory:0xe8702a,turret:0xd64045,radar:0x1fb6b0,helipad:0x5468c9,lab:0xd957a8,pulse:0x8f5bff,wall:0xc9a24a,
   rifle:0x4f9d45,grenadier:0xc9542e,rocket:0xd64045,engineer:0xf2b320,tank:0x3f8f6a,bike:0xd93f87,crusher:0xc98a1b,artillery:0x7a62c9,harvester:0xf2a81d,copter:0x2f9fbf,drone:0x6f86d6};
-const tints=new Map(), tint=(hex,base,k)=>{const key=hex+'|'+base+'|'+k;if(!tints.has(key))tints.set(key,mat(new THREE.Color(base).lerp(new THREE.Color(hex),k).getHex(),{roughness:.55,metalness:.25}));return tints.get(key)};
+const tints=new Map(), tint=(hex,base,k,surf)=>{const key=hex+'|'+base+'|'+k+'|'+(surf||'paint');if(!tints.has(key))tints.set(key,mat(new THREE.Color(base).lerp(new THREE.Color(hex),k).getHex(),{roughness:surf==='concrete'?.78:.52,metalness:surf==='concrete'?.08:.28,surf:surf||'paint'}));return tints.get(key)};
 const FLOW=[0xff5d8f,0xffd23f,0xf4f4f4,0xb57bff].map(c=>mat(c,{emissive:c,emissiveIntensity:.18}));
 const GREEN=mat(0x5fae3e), NAVR=mat(0xff3b3b,{emissive:0xff2020,emissiveIntensity:1}), NAVG=mat(0x3bff7a,{emissive:0x10d050,emissiveIntensity:1});
 function colorize(type,team,g){
   const d=DEF[type], hex=HUE[type]; if(!hex)return;
-  const acc=tint(hex,0xffffff,.92), T=MT.team[team], build=d.k==='b', A=ARMOR[team];
+  const T=MT.team[team], build=d.k==='b', A=ARMOR[team], acc=tint(hex,0xffffff,.92,build?'concrete':'paint');
   g.traverse(n=>{if(!n.isMesh)return;
-    if(build){if(n.material===MT.white||n.material===MT.rust)n.material=tint(hex,0xf2efe6,.93);else if(n.material===MT.concrete)n.material=tint(hex,0xb9b7ae,.42)}
-    else if([A,MT.white,MT.concrete,MT.steel,MT.olive,MT.sand,MT.khaki,MT.tan,...CAMO].includes(n.material))n.material=tint(hex,n.material.color.getHex(),.68)});
+    if(build){if(n.material===MT.white||n.material===MT.rust)n.material=tint(hex,0xf2efe6,.93,'concrete');else if(n.material===MT.concrete)n.material=tint(hex,0xb9b7ae,.42,'concrete')}
+    else if([A,MT.white,MT.concrete,MT.steel,MT.olive,MT.sand,MT.khaki,MT.tan,...CAMO].includes(n.material))n.material=tint(hex,n.material.color.getHex(),.68,'paint')});
   if(build){
     const hw=d.w/2-.06, hd=d.h/2-.06;
     for(let i=0;i<d.w*4;i++){const x=-hw+(i+.5)*(2*hw/(d.w*4));for(const z of [-hd,hd])g.add(BOX(.19,.07,.07,i%2?acc:MT.white,x,0,z))}
@@ -869,24 +899,59 @@ let MAP='inferno';
 const SNOWPINE=mat(0x2f6152);
 const isWater=(x,y)=>MAPS[MAP].river&&Math.abs(x+y-63)<=2.5&&!(Math.abs(x-y)<=3||Math.abs(Math.abs(x-y)-24)<=2.5);
 function field(cx,cy,r){for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(Math.hypot(x-cx,y-cy)<=r&&rnd()>.14){ore[idx(x,y)]=400;ore[idx(N-1-x,N-1-y)]=400}}}
-const tc=document.createElement('canvas'); tc.width=tc.height=N*TS; const tcx=tc.getContext('2d');
+const tc=document.createElement('canvas'); tc.width=tc.height=N*TS; const tcx=tc.getContext('2d',{willReadFrequently:true});
+const albPix=new Uint8ClampedArray(N*TS*N*TS*4);
+const hash2=(x,y)=>{let n=Math.imul(Math.floor(x),374761393)+Math.imul(Math.floor(y),668265263); n=Math.imul(n^(n>>>13),1274126177); return ((n^(n>>>16))>>>0)/4294967296};
+const n2=(x,y)=>{const x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);
+  const a=hash2(x0,y0),b=hash2(x0+1,y0),c=hash2(x0,y0+1),d=hash2(x0+1,y0+1);return a+(b-a)*sx+(c-a)*sy+(a-b-c+d)*sx*sy};
+const fbm=(x,y)=>n2(x,y)*.55+n2(x*2.07,y*2.07)*.28+n2(x*4.13,y*4.13)*.17;
+const hsl2rgb=(h,s,l)=>{s/=100;l/=100;const a=s*Math.min(l,1-l),f=n=>{const k=(n+h/30)%12;return l-a*Math.max(Math.min(k-3,9-k,1),-1)};return [f(0)*255,f(8)*255,f(4)*255]};
 function paint(x,y){
   const i=idx(x,y), n=nz(x,y); let h,s,l;
   if(rock[i]){h=100;s=12;l=22+n*2}else if(ore[i]>0){h=[168,205,265][(x*5+y*3)%3];s=55;l=22+ore[i]/400*10}
-  else if(dirt[i]){h=34;s=14;l=28+n*1.5+((x*7+y*13)%4)*.6}else{const n2=Math.sin(x*.17+2)*Math.sin(y*.15+1)+Math.sin((x+y)*.11);if(n2>1.0){h=42;s=30;l=38+n*2}else if(n2<-1.0){h=125;s=24;l=23+n}else if(Math.sin(x*.23+5)*Math.sin(y*.21+3)>.8){h=18;s=34;l=31+n*2}else if(Math.sin(x*.23+5)*Math.sin(y*.21+3)<-.85){h=205;s=20;l=28+n}else{h=86+n*9;s=18;l=29+n*2.2+((x*7+y*13)%5)*.5}}
-  if(rock[i]===2){if(MAP==='inferno'){h=14+((x*5+y*3)%5)*7;s=68;l=42+((x*3+y*7)%4)*4}else{h=200;s=48;l=33+((x*3+y*5)%4)*1.5}}
+  else if(dirt[i]){h=34;s=14;l=28+n*1.5+((x*7+y*13)%4)*.6}else{const n2b=Math.sin(x*.17+2)*Math.sin(y*.15+1)+Math.sin((x+y)*.11);if(n2b>1.0){h=42;s=30;l=38+n*2}else if(n2b<-1.0){h=125;s=24;l=23+n}else if(Math.sin(x*.23+5)*Math.sin(y*.21+3)>.8){h=18;s=34;l=31+n*2}else if(Math.sin(x*.23+5)*Math.sin(y*.21+3)<-.85){h=205;s=20;l=28+n}else{h=86+n*9;s=18;l=29+n*2.2+((x*7+y*13)%5)*.5}}
+  if(rock[i]===2){if(MAP==='inferno'){h=16;s=78;l=46}else{h=200;s=48;l=33+((x*3+y*5)%4)*1.5}}
   else if(MAPS[MAP].river&&Math.abs(x+y-63)<=2.5&&!(ore[i]>0)){h=28;s=40;l=34+(((x-y)%2+2)%2)*9}
-  else if(!(ore[i]>0)){ if(MAP==='inferno'){h=6+(h%30)*.3;s=18+(h>10?8:0);l=l*.72} else if(MAP==='deserto'){h=26+(h%40)*.35;s=34;l=l+15} else if(MAP==='neve'){h=208;s=12+(h>60?0:8);l=44+l*.75} }
-  tcx.fillStyle=`hsl(${h},${Math.min(85,s*1.45)}%,${l+3}%)`; tcx.fillRect(x*TS,y*TS,TS,TS);
-  if(!rock[i]&&!(ore[i]>0)&&MAP!=='neve'&&MAP!=='deserto'){const r=k=>{const v=Math.sin(x*127.1+y*311.7+k*74.7)*43758.5;return v-Math.floor(v)}, green=h>60&&MAP!=='inferno';
-    const dot=(k,c,sz)=>{tcx.fillStyle=c;tcx.fillRect(x*TS+r(k)*(TS-sz),y*TS+r(k+1)*(TS-sz),sz,sz)};
-    for(let k=0;k<4;k++)dot(k*3,green?(k%2?'#6fae45':'#2f6b30'):(k%2?'#c9a46a':'#6d5236'),Math.max(1,TS*.09));
-    if(MAP==='inferno'){if(r(40)>.9){tcx.fillStyle='#ff6a1a';tcx.fillRect(x*TS+r(44)*TS*.4,y*TS+r(45)*TS*.8,TS*.55,Math.max(1,TS*.09))}}
-    else if(r(40)>.94){const c=['#ff6f9c','#ffd84a','#ffffff','#b98cff','#ff8a3d'][(r(41)*5)|0];for(let k=0;k<4;k++)dot(50+k*2,c,Math.max(2,TS*.13))}
-    else if(r(42)>.9)dot(60,'#b9b4aa',TS*.22);
+  else if(!(ore[i]>0)){ if(MAP==='inferno'){h=8+(h%30)*.25;s=16+(h>10?10:0);l=l*.7} else if(MAP==='deserto'){h=26+(h%40)*.35;s=34;l=l+15} else if(MAP==='neve'){h=208;s=12+(h>60?0:8);l=44+l*.75} }
+  const lava=rock[i]===2&&MAP==='inferno', water=rock[i]===2&&MAP!=='inferno', oreT=ore[i]>0, rocky=rock[i]===1, stride=N*TS;
+  for(let py=0;py<TS;py++)for(let px=0;px<TS;px++){
+    const wx=x+px/TS, wy=y+py/TS, p=((y*TS+py)*stride+x*TS+px)*4; let hh=h,ss=Math.min(88,s*1.35),ll=l+3;
+    const g=fbm(wx*2.6,wy*2.6), g2=fbm(wx*6.4+3,wy*6.4-1), crack=Math.abs(n2(wx*7.2,wy*7.2)-.5);
+    if(lava){
+      const flow=fbm(wx*1.7+wy*.35, wy*1.7-wx*.2), heat=fbm(wx*4.8,wy*4.8), crust=n2(wx*9,wy*9);
+      hh=10+flow*16+heat*8; ss=80+heat*10; ll=34+flow*24+heat*14;
+      if(crust>.72){hh=16;ss=42;ll=18+crust*8}
+      if(heat>.78){hh=42;ss=92;ll=64}
+      const edge=Math.min(px,py,TS-1-px,TS-1-py)/TS;
+      const nearLand=(px<TS*.28&&!isWater(x-1,y))||(px>TS*.72&&!isWater(x+1,y))||(py<TS*.28&&!isWater(x,y-1))||(py>TS*.72&&!isWater(x,y+1));
+      if(nearLand&&edge<.22){hh=14;ss=55;ll=16+edge*40}
+    }else if(water){
+      const w=fbm(wx*3.1,wy*3.1); hh=198+w*10; ss=46; ll=28+w*12;
+    }else if(oreT){
+      const spark=hash2(wx*19.1,wy*17.7); ll=16+g*8+ore[i]/400*6; ss=28;
+      if(spark>.93){hh=[168,205,265][(x*5+y*3)%3];ss=62;ll=34+spark*10}
+      else{hh=18;ss=12;ll=14+g*6}
+    }else if(rocky){
+      ll=18+g*10+g2*4; ss=10; hh=22+g*8;
+      if(crack<.05)ll-=8;
+    }else if(MAP==='inferno'){
+      ll=24+g*10+g2*4+(dirt[i]?5:0); ss=20+g*8; hh=12+g*8;
+      if(crack<.042){ll-=6;ss+=6}
+      if(crack<.018&&hash2(x+px,y+py)>.55){hh=18;ss=78;ll=40+g*10}
+      if(g2>.78){hh=22;ss=28;ll+=5}
+    }else if(MAP==='neve'){
+      ll=ll+g*8-4; ss=Math.max(6,ss-4); if(g2>.8)ll+=8;
+    }else if(MAP==='deserto'){
+      ll=ll+g*7-3; if(crack<.04)ll-=5;
+    }else{
+      ll=ll+g*7-3; ss=ss+g*4;
+      if(crack<.04)ll-=5;
+      if(!dirt[i]&&hash2(wx*11,wy*13)>.97){hh=110;ss=40;ll=32}
+    }
+    const rgb=hsl2rgb(hh,ss,clamp(ll,4,78)); albPix[p]=rgb[0]; albPix[p+1]=rgb[1]; albPix[p+2]=rgb[2]; albPix[p+3]=255;
   }
-  tcx.fillStyle='rgba(0,0,0,.07)'; tcx.fillRect(x*TS,y*TS,TS,1); tcx.fillRect(x*TS,y*TS,1,TS);
 }
+function flushTerrain(){tcx.putImageData(new ImageData(albPix,N*TS,N*TS),0,0)}
 const vis=new Uint8Array(N*N), decor=[];
 function hgt1(tx,ty){
   let m=1; for(const b of BASES)m=Math.min(m,clamp((Math.hypot(tx-b[0],ty-b[1])-8)/7,0,1));
@@ -897,11 +962,68 @@ function hgt1(tx,ty){
 }
 const hgt=(x,z)=>{const tx=x+N/2,ty=z+N/2;return (hgt1(tx,ty)+hgt1(N-tx,N-ty))/2};
 const fc=document.createElement('canvas'); fc.width=fc.height=N*TS; const fcx=fc.getContext('2d');
-const tex=new THREE.CanvasTexture(fc); tex.encoding=THREE.sRGBEncoding; tex.anisotropy=4;
-const gg=new THREE.PlaneGeometry(N,N,N*2,N*2); gg.rotateX(-Math.PI/2);
-const ground=new THREE.Mesh(gg,new THREE.MeshStandardMaterial({map:tex,roughness:.92,metalness:0,envMapIntensity:.15,normalMap:(()=>{const t=PBR.normal.clone();t.repeat.set(32,32);t.needsUpdate=true;return t})()}));
+const tex=new THREE.CanvasTexture(fc); tex.encoding=THREE.sRGBEncoding; tex.anisotropy=GFXLOW?2:8;
+const MAPSZE=N*TS>>1;
+const mkCan=()=>{const c=document.createElement('canvas');c.width=c.height=MAPSZE;return c};
+const nCan=mkCan(), rCan=mkCan(), aCan=mkCan(), eCan=mkCan(), eBase=mkCan(), visC=document.createElement('canvas');
+visC.width=visC.height=N;
+const nCtx=nCan.getContext('2d'), rCtx=rCan.getContext('2d'), aCtx=aCan.getContext('2d'), eCtx=eCan.getContext('2d'), eBaseCtx=eBase.getContext('2d'), visX=visC.getContext('2d');
+const nTex=new THREE.CanvasTexture(nCan), rTex=new THREE.CanvasTexture(rCan), aTex=new THREE.CanvasTexture(aCan), eTex=new THREE.CanvasTexture(eCan);
+eTex.encoding=THREE.sRGBEncoding; nTex.anisotropy=rTex.anisotropy=GFXLOW?2:4;
+const gg=new THREE.PlaneGeometry(N,N,N*2,N*2); gg.rotateX(-Math.PI/2); gg.setAttribute('uv2',gg.attributes.uv.clone());
+const ground=new THREE.Mesh(gg,new THREE.MeshStandardMaterial({map:tex,roughness:.9,metalness:0,envMapIntensity:.12,normalMap:nTex,roughnessMap:rTex,aoMap:GFXLOW?null:aTex,aoMapIntensity:.78,emissive:0xffffff,emissiveMap:eTex,emissiveIntensity:.82}));
+ground.material.normalScale.set(GFXLOW?.55:.72,GFXLOW?.55:.72);
 ground.receiveShadow=true; scene.add(ground);
-const slab=new THREE.Mesh(new THREE.BoxGeometry(N+.4,2,N+.4),new THREE.MeshStandardMaterial({color:0x2a251f,roughness:1})); slab.position.y=-1.02; scene.add(slab);
+const fogACan=document.createElement('canvas'); fogACan.width=fogACan.height=N; const fogACtx=fogACan.getContext('2d');
+const fogATex=new THREE.CanvasTexture(fogACan); fogATex.magFilter=fogATex.minFilter=THREE.LinearFilter; fogATex.generateMipmaps=false;
+const fogCover=new THREE.Mesh(gg,new THREE.MeshBasicMaterial({color:0x04070a,alphaMap:fogATex,alphaTest:.55,depthWrite:true,fog:false}));
+fogCover.position.y=.045; fogCover.renderOrder=1; scene.add(fogCover);
+function syncFogCover(){
+  const im=fogACtx.createImageData(N,N);
+  for(let i=0;i<N*N;i++){const a=vis[i]===0?255:0; im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=a; im.data[i*4+3]=255}
+  fogACtx.putImageData(im,0,0); fogATex.needsUpdate=true;
+}
+function lavaInSight(){if(MAP!=='inferno')return false; for(let i=0;i<N*N;i++)if(rock[i]===2&&vis[i]===2)return true; return false}
+function setLavaLights(pulse){
+  if(!lavaInSight()){lavaLite.intensity=lavaLite2.intensity=lavaLite3.intensity=0;return}
+  lavaLite.intensity=(GFXLOW?.42:.98)+.2*pulse;
+  lavaLite2.intensity=GFXLOW?0:.55+.12*pulse;
+  lavaLite3.intensity=GFXLOW?0:.55+.12*pulse;
+}
+const slab=new THREE.Mesh(new THREE.BoxGeometry(N+.4,2,N+.4),new THREE.MeshStandardMaterial({color:0x2a251f,roughness:1,metalness:.02,normalMap:PBR.rock.normal,roughnessMap:PBR.rock.rough})); slab.position.y=-1.02; scene.add(slab);
+function maskLavaGlow(){
+  const d=visX.createImageData(N,N);
+  for(let i=0;i<N*N;i++){const v=vis[i]===2?255:vis[i]===1?88:0; d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=v; d.data[i*4+3]=255}
+  visX.putImageData(d,0,0);
+  eCtx.globalCompositeOperation='source-over'; eCtx.drawImage(eBase,0,0);
+  eCtx.globalCompositeOperation='multiply'; eCtx.imageSmoothingEnabled=true; eCtx.drawImage(visC,0,0,MAPSZE,MAPSZE);
+  eCtx.globalCompositeOperation='source-over'; eTex.needsUpdate=true;
+}
+function finishTerrain(){
+  const S=MAPSZE, src=N*TS, alb=albPix, H=new Float32Array(S*S);
+  for(let y=0;y<S;y++)for(let x=0;x<S;x++){
+    const sx=x*2, sy=y*2, p=(sy*src+sx)*4, i=y*S+x, lum=(alb[p]*.3+alb[p+1]*.5+alb[p+2]*.2)/255;
+    const lava=rock[idx(Math.min(N-1,(sx/TS)|0),Math.min(N-1,(sy/TS)|0))]===2;
+    H[i]=lava?.18:lum;
+  }
+  const nImg=nCtx.createImageData(S,S), rImg=rCtx.createImageData(S,S), aImg=GFXLOW?null:aCtx.createImageData(S,S), eImg=eBaseCtx.createImageData(S,S);
+  const hv=(x,y)=>H[(y<0?0:y>=S?S-1:y)*S+(x<0?0:x>=S?S-1:x)];
+  const nStr=GFXLOW?2.1:2.8;
+  for(let y=0;y<S;y++)for(let x=0;x<S;x++){
+    const i=y*S+x,p=i*4, nx=(hv(x-1,y)-hv(x+1,y))*nStr, ny=(hv(x,y+1)-hv(x,y-1))*nStr, ln=Math.hypot(nx,ny,1);
+    nImg.data[p]=128+127*nx/ln; nImg.data[p+1]=128+127*ny/ln; nImg.data[p+2]=128+127/ln; nImg.data[p+3]=255;
+    const id=idx(Math.min(N-1,((x*2)/TS)|0),Math.min(N-1,((y*2)/TS)|0)), lava=rock[id]===2, oreT=ore[id]>0, rk=rock[id]===1;
+    let rough=lava?(MAP==='inferno'?58:92):oreT?128:rk?232:214; rough=clamp(rough+(H[i]-.5)*36,36,255);
+    rImg.data[p]=rImg.data[p+1]=rImg.data[p+2]=rough; rImg.data[p+3]=255;
+    if(aImg){const ao=clamp(168+(H[i]-hv(x-2,y)-hv(x+2,y)-hv(x,y-2)-hv(x,y+2))*110+H[i]*46,64,255); aImg.data[p]=aImg.data[p+1]=aImg.data[p+2]=ao; aImg.data[p+3]=255}
+    const ap=((y*2)*src+(x*2))*4;
+    if(lava&&MAP==='inferno'){eImg.data[p]=Math.min(255,alb[ap]*1.25); eImg.data[p+1]=Math.min(255,alb[ap+1]*1.02); eImg.data[p+2]=Math.min(255,alb[ap+2]*.28)}
+    else if(oreT){eImg.data[p]=alb[ap]*.18; eImg.data[p+1]=alb[ap+1]*.28; eImg.data[p+2]=alb[ap+2]*.34}
+    eImg.data[p+3]=255;
+  }
+  nCtx.putImageData(nImg,0,0); rCtx.putImageData(rImg,0,0); if(aImg)aCtx.putImageData(aImg,0,0); eBaseCtx.putImageData(eImg,0,0);
+  nTex.needsUpdate=rTex.needsUpdate=aTex.needsUpdate=true; maskLavaGlow();
+}
 const oreG=new THREE.OctahedronGeometry(.2,0);
 function buildMap(){
 seed=11;
@@ -915,7 +1037,8 @@ for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(isWater(x,y)){rock[idx(x,y)]=2;ore[id
 {const pa=gg.attributes.position;for(let i=0;i<pa.count;i++)pa.setY(i,hgt(pa.getX(i),pa.getZ(i)));gg.computeVertexNormals()}
 slab.material.color.set(M.slab);
 for(let y=0;y<N;y++)for(let x=0;x<N;x++)paint(x,y);
-fcx.drawImage(tc,0,0); tex.needsUpdate=true;
+flushTerrain(); fcx.drawImage(tc,0,0); tex.needsUpdate=true; finishTerrain();
+lavaLite.intensity=lavaLite2.intensity=lavaLite3.intensity=0;
 for(let i=0;i<N*N;i++){
   const x=i%N,y=(i/N)|0;
   if(ore[i]>0){
@@ -947,14 +1070,14 @@ function addBuilding(type,team,tx,ty,instant){
   const d=DEF[type];
   const e={id:nextId++,type,def:d,team,k:'b',tx,ty,w:d.w,h:d.h,hp:d.hp,max:d.hp,x:tx+d.w/2-N/2,z:ty+d.h/2-N/2,queue:[],cd:0,dead:false,rad:Math.max(d.w,d.h)*.5,age:instant?1:0,order:{type:'idle'},ang:0,hit:0};
   for(let y=ty;y<ty+d.h;y++)for(let x=tx;x<tx+d.w;x++)occ[idx(x,y)]=e;
-  e.y=hgt(e.x,e.z); e.mesh=useModel(buildMesh(type,team),type,team); e.mesh.add(BOX(d.w*.98,1.2,d.h*.98,MT.concreteD,0,-1.1,0)); e.mesh.position.set(e.x,e.y,e.z); e.mesh.userData.ent=e; if(!instant)e.mesh.scale.y=.05;
+  e.y=hgt(e.x,e.z); e.mesh=useModel(buildMesh(type,team),type,team); e.mesh.add(BOX(d.w*.98,1.2,d.h*.98,MT.concreteD,0,-1.1,0)); addContact(e.mesh,d.w*1.18,d.h*1.18); e.mesh.position.set(e.x,e.y,e.z); e.mesh.userData.ent=e; if(!instant)e.mesh.scale.y=.05;
   if(type==='turret')e.mesh.userData.headAng=0;
   scene.add(e.mesh); ents.push(e); return e;
 }
 function addUnit(type,team,x,z){
   const d=DEF[type];
   const e={id:nextId++,type,def:d,team,k:'u',hp:d.hp,max:d.hp,x,z,path:[],order:{type:'idle'},cd:0,repath:0,scan:0,ang:team?Math.PI*.75:-Math.PI*.25,rad:d.r,dead:false,hit:0,h:{state:'find',load:0,t:0,wait:0}};
-  e.y=hgt(x,z); e.mesh=useModel(buildMesh(type,team),type,team); e.mesh.position.set(x,e.y,z); e.mesh.userData.ent=e; scene.add(e.mesh); ents.push(e);
+  e.y=hgt(x,z); e.mesh=useModel(buildMesh(type,team),type,team); if(!d.air)addContact(e.mesh,d.r*3.4,d.r*3.4); e.mesh.position.set(x,e.y,z); e.mesh.userData.ent=e; scene.add(e.mesh); ents.push(e);
   if(type==='harvester')e.order={type:'harvest'};
   return e;
 }
@@ -1193,7 +1316,7 @@ function nearestDepot(u){
   for(const b of ents){if(b.dead||b.k!=='b'||b.team!==u.team||(b.type!=='refinery'&&b.type!=='hq'))continue;const d=dist(u,b);if(d<bd){bd=d;best=b}}
   return best;
 }
-function depleteOre(i){ore[i]=0;if(oreMesh[i]){scene.remove(oreMesh[i]);oreMesh[i]=null}paint(i%N,(i/N)|0);tex.needsUpdate=true}
+function depleteOre(i){ore[i]=0;if(oreMesh[i]){scene.remove(oreMesh[i]);oreMesh[i]=null}paint(i%N,(i/N)|0);flushTerrain();fcx.drawImage(tc,0,0);tex.needsUpdate=true}
 function updateHarvester(u,dt){
   const h=u.h,d=u.def; h.wait=Math.max(0,h.wait-dt);
   if(u.order.type==='move'){stepMove(u,dt);if(!u.path.length){u.order={type:'harvest'};h.state='find'}return}
@@ -1742,9 +1865,9 @@ function updFog(){
     if(e.dead||e.team!==ME)continue; const r=e.def.sight||6,cx=e.x+N/2-.5,cy=e.z+N/2-.5,r2=r*r;
     for(let y=Math.max(0,Math.floor(cy-r));y<=Math.min(N-1,Math.ceil(cy+r));y++)for(let x=Math.max(0,Math.floor(cx-r));x<=Math.min(N-1,Math.ceil(cx+r));x++){const dx=x-cx,dy=y-cy;if(dx*dx+dy*dy<=r2)vis[y*N+x]=2}
   }
-  const d=fogImg.data; for(let i=0;i<N*N;i++){d[i*4]=4;d[i*4+1]=7;d[i*4+2]=10;d[i*4+3]=vis[i]===2?0:vis[i]===1?125:238}
+  const d=fogImg.data; for(let i=0;i<N*N;i++){d[i*4]=4;d[i*4+1]=7;d[i*4+2]=10;d[i*4+3]=vis[i]===2?0:vis[i]===1?125:255}
   fogX.putImageData(fogImg,0,0);
-  fcx.imageSmoothingEnabled=true; fcx.drawImage(tc,0,0); fcx.drawImage(fogS,0,0,N*TS,N*TS); tex.needsUpdate=true;
+  fcx.imageSmoothingEnabled=true; fcx.drawImage(tc,0,0); fcx.drawImage(fogS,0,0,N*TS,N*TS); tex.needsUpdate=true; maskLavaGlow(); syncFogCover(); setLavaLights(.5);
   for(const o of decor)o.o.visible=vis[o.i]>0;
   for(const e of ents){
     if(e.dead||e.team===ME)continue; const v=vis[idx(clamp(w2t(e.x),0,N-1),clamp(w2t(e.z),0,N-1))]===2;
@@ -2109,6 +2232,7 @@ function frame(now){
   }
   updAudioDyn(dt);
   {const bl=Math.sin(now/230)>0;MT.lampR.emissiveIntensity=bl?1.4:.1;MT.lampG.emissiveIntensity=bl?.1:1.2;MT.lampA.emissiveIntensity=Math.sin(now/400)>.3?1.2:.2}
+  if(MAP==='inferno'){const pulse=.5+.5*Math.sin(now/680); ground.material.emissiveIntensity=.78+.34*pulse; setLavaLights(pulse)}
   if($('intro').hidden){R.render(scene,cam); drawOv();}
   cashShown+=(cash[ME]-cashShown)*Math.min(1,dt*10); $('cash').textContent=Math.round(cashShown).toLocaleString('pt-BR');
   $('ucount').textContent=ents.filter(e=>e.team===ME&&e.k==='u').length;
@@ -2465,7 +2589,7 @@ function applySnap(s){
   constructs[0]=s.cons[0]; constructs[1]=s.cons[1];
   const setOre=(i,v)=>{
     const prev=ore[i]; if(prev===v)return; ore[i]=v;
-    if(v<=0){if(oreMesh[i]){scene.remove(oreMesh[i]);oreMesh[i]=null;paint(i%N,(i/N)|0);tex.needsUpdate=true}}
+    if(v<=0){if(oreMesh[i]){scene.remove(oreMesh[i]);oreMesh[i]=null;paint(i%N,(i/N)|0);flushTerrain();fcx.drawImage(tc,0,0);tex.needsUpdate=true}}
     else if(!oreMesh[i]&&prev<=0)addOreMesh(i);
     else if(oreMesh[i])oreMesh[i].scale.setScalar(.45+.55*v/400);
   };
