@@ -1408,7 +1408,7 @@ function updFx(dt){
 }
 const projGeo=new THREE.SphereGeometry(1,8,6);
 function fire(src,tgt){
-  const d=src.def; src.cd=d.cd*(src.k==='b'&&lowPower(src.team)?2.2:1);
+  const d=src.def; if(!(NET.on&&NET.role==='guest'))src.cd=d.cd*(src.k==='b'&&lowPower(src.team)?2.2:1);
   const a=Math.atan2(tgt.x-src.x,tgt.z-src.z), off=d.turret?.85:(src.k==='b'?.6:.35);
   const sy=src.k==='b'?.9:(d.turret?.55:.35), kind=d.proj;
   const col=kind==='flame'?0xff5a1a:kind==='arc'?0xffd070:kind==='shell'?0xffa24a:0xffe9a0;
@@ -1417,6 +1417,7 @@ function fire(src,tgt){
   const px=src.x+Math.sin(a)*off,pz=src.z+Math.cos(a)*off,py=hgt(px,pz)+sy+(d.air?2.3:0); m.position.set(px,py,pz); scene.add(m);
   projs.push({m,tgt,dmg:d.dmg*(1+.25*(src.rank||0)),sp:kind==='tracer'?42:kind==='flame'?26:kind==='arc'?13:20,src,kind,splash:d.splash||0,x:px,y:py,z:pz,d0:Math.max(Math.hypot(tgt.x-px,tgt.z-pz),.5),arc:kind==='arc'});
   fx(fxG,px,sy,pz,0xffe08a,.12,.12,kind==='tracer'?.25:.5);
+  if(NET.on&&NET.role==='host')(NET.shots||(NET.shots=[])).push([src.id,tgt.id]);
   sfx(src.type==='drone'||src.type==='rocket'?'missile':src.type==='copter'||src.type==='bike'||src.type==='turret'||src.type==='buggy'?'mg':kind==='tracer'?'shot':kind==='flame'?'flame':kind==='arc'?'arc':'cannon',px,pz);
 }
 function updProj(dt){
@@ -1424,8 +1425,10 @@ function updProj(dt){
     if(p.tgt.dead){p.dead=true;freeMesh(poolProj,p.m);continue}
     const tx=p.tgt.x,tz=p.tgt.z,ty=hgt(tx,tz)+(p.tgt.def.air?2.3:(p.tgt.k==='b'?.7:.4)),dx=tx-p.x,dy=ty-p.y,dz=tz-p.z,d=Math.hypot(dx,dy,dz),st=p.sp*dt;
     if(d<=st+.15){
-      if(p.splash){for(const o of ents){if(o.dead||o.team===p.src.team)continue;const dd=Math.hypot(o.x-tx,o.z-tz);if(dd<p.splash)hurt(o,p.dmg*(1-.5*dd/p.splash),p.src,p.kind)}}
-      else hurt(p.tgt,p.dmg,p.src,p.kind);
+      if(!p.visual){
+        if(p.splash){for(const o of ents){if(o.dead||o.team===p.src.team)continue;const dd=Math.hypot(o.x-tx,o.z-tz);if(dd<p.splash)hurt(o,p.dmg*(1-.5*dd/p.splash),p.src,p.kind)}}
+        else hurt(p.tgt,p.dmg,p.src,p.kind);
+      }
       if(p.kind==='shell'||p.kind==='arc')sfx('impact',tx,tz);
       if(p.kind!=='tracer')boom(tx,tz,p.splash?p.splash*.9:.9,p.kind==='flame'?0xff5a1a:0xff8a30,.35,0,p.tgt.def.air?2.6:.3);
       p.dead=true;freeMesh(poolProj,p.m);
@@ -2408,7 +2411,7 @@ function guestFrame(dt){
     if(e.nx!==undefined){e.x+=(e.nx-e.x)*Math.min(1,dt*14);e.z+=(e.nz-e.z)*Math.min(1,dt*14)}
     if(e.k==='b'&&e.age<1){e.mesh.scale.y=.05+.95*e.age}
   }
-  updFx(dt); updEmbers(dt); floats.forEach(f=>f.t+=dt); floats=floats.filter(f=>f.t<1.1);
+  updProj(dt); updFx(dt); updEmbers(dt); floats.forEach(f=>f.t+=dt); floats=floats.filter(f=>f.t<1.1);
 }
 function frame(now){
   requestAnimationFrame(frame);
@@ -2765,7 +2768,9 @@ function hostBroadcast(dt){
     for(let i=0;i<N*N;i++){const v=Math.round(ore[i]);if(v!==NET.lastOre[i]){NET.lastOre[i]=v;d.push(i,v)}}
     orePayload=d.length?{oreD:d}:{};
   }
+  const shots=NET.shots||[]; NET.shots=[];
   netSend({k:'snap',time,cash:[cash[0],cash[1]],cons:constructs.map(c=>c?{type:c.type,t:c.t,done:!!c.done}:null),
+    ...(shots.length?{sh:shots}:{}),
     ...orePayload,ents:ents.filter(e=>!e.dead).map(packEnt),
     crates:crates.filter(c=>!c.got).map(c=>({x:c.x,z:c.z,i:c.i})),
     storm:storm.on?1:0,sw:sws.map(s=>({t:s.t,ready:!!s.ready})),over:over?1:0});
@@ -2811,8 +2816,12 @@ function applySnap(s){
     if(seen.has(e.id)||e.dead)continue;
     e.dead=true; scene.remove(e.mesh);
     if(e.k==='b'){for(let y=e.ty;y<e.ty+e.h;y++)for(let x=e.tx;x<e.tx+e.w;x++)if(occ[idx(x,y)]===e)occ[idx(x,y)]=null}
+    sfx(e.k==='b'?'boom':e.def.armor==='inf'?'step':'pop',e.x,e.z);
+    if(e.k==='b'){boom(e.x,e.z,e.rad*1.7);for(let i=1;i<7;i++)boom(e.x+(Math.random()-.5)*e.w*.9,e.z+(Math.random()-.5)*e.h*.9,e.rad*(.6+Math.random()*.6),0xffa040,.5,i*.13,.3+Math.random()*.7)}
+    else if(e.def.armor==='inf')boom(e.x,e.z,.45);else{const h=e.def.air?2.6:.4;boom(e.x,e.z,1.35,0xffa040,.5,0,h);boom(e.x+.3,e.z-.2,.8,0xffa040,.5,.14,h)}
   }
   ents=ents.filter(e=>!e.dead);
+  if(s.sh){const live=new Map(ents.map(e=>[e.id,e]));for(const [sid,tid] of s.sh){const a=live.get(sid),t=live.get(tid);if(a&&t&&!a.dead&&!t.dead){fire(a,t);const p=projs[projs.length-1];p.visual=true;p.dmg=0;a.aim=Math.atan2(t.x-a.x,t.z-a.z)}}}
   sel=sel.map(x=>ents.find(e=>e.id===x.id)).filter(Boolean);
   if(s.sw){sws[0].t=s.sw[0].t;sws[0].ready=s.sw[0].ready;sws[1].t=s.sw[1].t;sws[1].ready=s.sw[1].ready;sw=sws[ME]}
   storm.on=!!s.storm; $('storm').style.opacity=storm.on?1:0;
