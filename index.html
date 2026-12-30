@@ -2419,17 +2419,28 @@ function onNet(m){
   if(m.k==='bye'){netDrop('O oponente saiu da partida.')}
 }
 function packEnt(e){
-  const o={id:e.id,type:e.type,team:e.team,k:e.k,x:e.x,z:e.z,hp:e.hp,max:e.max,ang:e.ang,age:e.age||1,rank:e.rank||0,kills:e.kills||0};
-  if(e.k==='b'){o.tx=e.tx;o.ty=e.ty;o.w=e.w;o.h=e.h;o.repairing=!!e.repairing;o.queue=(e.queue||[]).map(q=>({type:q.type,t:q.t}));if(e.rally)o.rally={x:e.rally.x,z:e.rally.z}}
-  if(e.type==='harvester'&&e.h)o.load=e.h.load;
+  const r=n=>Math.round(n*100)/100;
+  const o={id:e.id,type:e.type,team:e.team,k:e.k,x:r(e.x),z:r(e.z),hp:Math.round(e.hp),max:e.max,ang:r(e.ang),age:r(e.age||1),rank:e.rank||0,kills:e.kills||0};
+  if(e.k==='b'){o.tx=e.tx;o.ty=e.ty;o.w=e.w;o.h=e.h;o.repairing=!!e.repairing;o.queue=(e.queue||[]).map(q=>({type:q.type,t:r(q.t)}));if(e.rally)o.rally={x:r(e.rally.x),z:r(e.rally.z)}}
+  if(e.type==='harvester'&&e.h)o.load=Math.round(e.h.load);
   return o;
 }
 function hostBroadcast(dt){
   const now=performance.now();
   if(NET.lastSnap&&now-NET.lastSnap<120)return;
+  const full=!NET.lastSnap||!NET.lastOre||NET.lastOre.length!==N*N;
   NET.lastSnap=now;
+  let orePayload;
+  if(full){
+    NET.lastOre=Int16Array.from(ore,v=>Math.round(v));
+    orePayload={ore:Array.from(NET.lastOre)};
+  }else{
+    const d=[];
+    for(let i=0;i<N*N;i++){const v=Math.round(ore[i]);if(v!==NET.lastOre[i]){NET.lastOre[i]=v;d.push(i,v)}}
+    orePayload=d.length?{oreD:d}:{};
+  }
   netSend({k:'snap',time,cash:[cash[0],cash[1]],cons:constructs.map(c=>c?{type:c.type,t:c.t,done:!!c.done}:null),
-    ore:Array.from(ore,v=>Math.round(v)),ents:ents.filter(e=>!e.dead).map(packEnt),
+    ...orePayload,ents:ents.filter(e=>!e.dead).map(packEnt),
     crates:crates.filter(c=>!c.got).map(c=>({x:c.x,z:c.z,i:c.i})),
     storm:storm.on?1:0,sw:sws.map(s=>({t:s.t,ready:!!s.ready})),over:over?1:0});
 }
@@ -2448,19 +2459,19 @@ function applySnap(s){
   if(!NET.started)return;
   time=s.time; cash[0]=s.cash[0]; cash[1]=s.cash[1];
   constructs[0]=s.cons[0]; constructs[1]=s.cons[1];
-  if(s.ore){
-    for(let i=0;i<N*N;i++){
-      const v=s.ore[i]||0, prev=ore[i];
-      if(prev===v)continue; ore[i]=v;
-      if(v<=0){if(oreMesh[i]){scene.remove(oreMesh[i]);oreMesh[i]=null;paint(i%N,(i/N)|0);tex.needsUpdate=true}}
-      else if(!oreMesh[i]&&prev<=0)addOreMesh(i);
-      else if(oreMesh[i])oreMesh[i].scale.setScalar(.45+.55*v/400);
-    }
-  }
+  const setOre=(i,v)=>{
+    const prev=ore[i]; if(prev===v)return; ore[i]=v;
+    if(v<=0){if(oreMesh[i]){scene.remove(oreMesh[i]);oreMesh[i]=null;paint(i%N,(i/N)|0);tex.needsUpdate=true}}
+    else if(!oreMesh[i]&&prev<=0)addOreMesh(i);
+    else if(oreMesh[i])oreMesh[i].scale.setScalar(.45+.55*v/400);
+  };
+  if(s.ore){for(let i=0;i<N*N;i++)setOre(i,s.ore[i]||0)}
+  else if(s.oreD){for(let j=0;j<s.oreD.length;j+=2)setOre(s.oreD[j],s.oreD[j+1])}
+  const byId=new Map(ents.map(x=>[x.id,x]));
   const seen=new Set();
   for(const d of s.ents){
     seen.add(d.id);
-    let e=ents.find(x=>x.id===d.id);
+    let e=byId.get(d.id);
     if(e&&(e.type!==d.type||e.team!==d.team||e.k!==d.k)){scene.remove(e.mesh);if(e.k==='b'){for(let y=e.ty;y<e.ty+e.h;y++)for(let x=e.tx;x<e.tx+e.w;x++)occ[idx(x,y)]=null}e.dead=true;e=null}
     if(!e)e=spawnSnapEnt(d);
     e.hp=d.hp; e.max=d.max; e.ang=d.ang; e.rank=d.rank; e.kills=d.kills; e.age=d.age;
