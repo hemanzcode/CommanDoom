@@ -1002,15 +1002,15 @@ const fc=document.createElement('canvas'); fc.width=fc.height=N*TS; const fcx=fc
 const tex=new THREE.CanvasTexture(fc); tex.encoding=THREE.sRGBEncoding; tex.anisotropy=GFXLOW?2:8;
 const MAPSZE=N*TS>>1;
 const mkCan=()=>{const c=document.createElement('canvas');c.width=c.height=MAPSZE;return c};
-const nCan=mkCan(), rCan=mkCan(), aCan=mkCan(), eCan=mkCan(), eBase=mkCan(), visC=document.createElement('canvas');
+const nCan=mkCan(), rCan=mkCan(), aCan=mkCan(), lCan=mkCan(), eCan=mkCan(), eBase=mkCan(), visC=document.createElement('canvas');
 visC.width=visC.height=N;
-const nCtx=nCan.getContext('2d'), rCtx=rCan.getContext('2d'), aCtx=aCan.getContext('2d'), eCtx=eCan.getContext('2d'), eBaseCtx=eBase.getContext('2d'), visX=visC.getContext('2d');
-const nTex=new THREE.CanvasTexture(nCan), rTex=new THREE.CanvasTexture(rCan), aTex=new THREE.CanvasTexture(aCan), eTex=new THREE.CanvasTexture(eCan);
+const nCtx=nCan.getContext('2d'), rCtx=rCan.getContext('2d'), aCtx=aCan.getContext('2d'), lCtx=lCan.getContext('2d'), eCtx=eCan.getContext('2d'), eBaseCtx=eBase.getContext('2d'), visX=visC.getContext('2d');
+const nTex=new THREE.CanvasTexture(nCan), rTex=new THREE.CanvasTexture(rCan), aTex=new THREE.CanvasTexture(aCan), lTex=new THREE.CanvasTexture(lCan), eTex=new THREE.CanvasTexture(eCan);
 eTex.encoding=THREE.sRGBEncoding; nTex.anisotropy=rTex.anisotropy=GFXLOW?2:4;
 const gg=new THREE.PlaneGeometry(N,N,N*2,N*2); gg.rotateX(-Math.PI/2); gg.setAttribute('uv2',gg.attributes.uv.clone());
-const ground=new THREE.Mesh(gg,new THREE.MeshStandardMaterial({map:tex,roughness:.9,metalness:0,envMapIntensity:.12,normalMap:nTex,roughnessMap:rTex,aoMap:GFXLOW?null:aTex,aoMapIntensity:.78,emissive:0xffffff,emissiveMap:eTex,emissiveIntensity:.82}));
+const ground=new THREE.Mesh(gg,new THREE.MeshStandardMaterial({map:tex,roughness:.9,metalness:0,envMapIntensity:.12,normalMap:nTex,roughnessMap:rTex,aoMap:lTex,aoMapIntensity:GFXLOW?.92:.52,emissive:0xffffff,emissiveMap:eTex,emissiveIntensity:.82}));
 ground.material.normalScale.set(GFXLOW?.55:.72,GFXLOW?.55:.72);
-ground.receiveShadow=true; scene.add(ground);
+ground.receiveShadow=!GFXLOW; scene.add(ground);
 const fogACan=document.createElement('canvas'); fogACan.width=fogACan.height=N; const fogACtx=fogACan.getContext('2d');
 const fogATex=new THREE.CanvasTexture(fogACan); fogATex.magFilter=fogATex.minFilter=THREE.LinearFilter; fogATex.generateMipmaps=false;
 const fogCover=new THREE.Mesh(gg,new THREE.MeshBasicMaterial({color:0x04070a,alphaMap:fogATex,alphaTest:.55,depthWrite:true,fog:false}));
@@ -1043,23 +1043,27 @@ function finishTerrain(){
     const lava=rock[idx(Math.min(N-1,(sx/TS)|0),Math.min(N-1,(sy/TS)|0))]===2;
     H[i]=lava?.18:lum;
   }
-  const nImg=nCtx.createImageData(S,S), rImg=rCtx.createImageData(S,S), aImg=GFXLOW?null:aCtx.createImageData(S,S), eImg=eBaseCtx.createImageData(S,S);
+  const nImg=nCtx.createImageData(S,S), rImg=rCtx.createImageData(S,S), aImg=aCtx.createImageData(S,S), lImg=lCtx.createImageData(S,S), eImg=eBaseCtx.createImageData(S,S);
   const hv=(x,y)=>H[(y<0?0:y>=S?S-1:y)*S+(x<0?0:x>=S?S-1:x)];
   const nStr=GFXLOW?2.1:2.8;
+  const sunL=new THREE.Vector3(-26,46,16).normalize();
   for(let y=0;y<S;y++)for(let x=0;x<S;x++){
     const i=y*S+x,p=i*4, nx=(hv(x-1,y)-hv(x+1,y))*nStr, ny=(hv(x,y+1)-hv(x,y-1))*nStr, ln=Math.hypot(nx,ny,1);
     nImg.data[p]=128+127*nx/ln; nImg.data[p+1]=128+127*ny/ln; nImg.data[p+2]=128+127/ln; nImg.data[p+3]=255;
     const id=idx(Math.min(N-1,((x*2)/TS)|0),Math.min(N-1,((y*2)/TS)|0)), lava=rock[id]===2, oreT=ore[id]>0, rk=rock[id]===1;
     let rough=lava?(MAP==='inferno'?58:92):oreT?128:rk?232:214; rough=clamp(rough+(H[i]-.5)*36,36,255);
     rImg.data[p]=rImg.data[p+1]=rImg.data[p+2]=rough; rImg.data[p+3]=255;
-    if(aImg){const ao=clamp(168+(H[i]-hv(x-2,y)-hv(x+2,y)-hv(x,y-2)-hv(x,y+2))*110+H[i]*46,64,255); aImg.data[p]=aImg.data[p+1]=aImg.data[p+2]=ao; aImg.data[p+3]=255}
+    const ao=clamp(168+(H[i]-hv(x-2,y)-hv(x+2,y)-hv(x,y-2)-hv(x,y+2))*110+H[i]*46,64,255); aImg.data[p]=aImg.data[p+1]=aImg.data[p+2]=ao; aImg.data[p+3]=255;
+    const hx=hv(x-1,y)-hv(x+1,y), hz=hv(x,y-1)-hv(x,y+1), nl=Math.hypot(hx,1,hz)||1;
+    const ndl=clamp((hx*sunL.x+sunL.y+hz*sunL.z)/nl,.4,1), lit=Math.round(ao*ndl);
+    lImg.data[p]=lImg.data[p+1]=lImg.data[p+2]=lit; lImg.data[p+3]=255;
     const ap=((y*2)*src+(x*2))*4;
     if(lava&&MAP==='inferno'){eImg.data[p]=Math.min(255,alb[ap]*1.25); eImg.data[p+1]=Math.min(255,alb[ap+1]*1.02); eImg.data[p+2]=Math.min(255,alb[ap+2]*.28)}
     else if(oreT){eImg.data[p]=alb[ap]*.18; eImg.data[p+1]=alb[ap+1]*.28; eImg.data[p+2]=alb[ap+2]*.34}
     eImg.data[p+3]=255;
   }
-  nCtx.putImageData(nImg,0,0); rCtx.putImageData(rImg,0,0); if(aImg)aCtx.putImageData(aImg,0,0); eBaseCtx.putImageData(eImg,0,0);
-  nTex.needsUpdate=rTex.needsUpdate=aTex.needsUpdate=true; maskLavaGlow();
+  nCtx.putImageData(nImg,0,0); rCtx.putImageData(rImg,0,0); aCtx.putImageData(aImg,0,0); lCtx.putImageData(lImg,0,0); eBaseCtx.putImageData(eImg,0,0);
+  nTex.needsUpdate=rTex.needsUpdate=aTex.needsUpdate=lTex.needsUpdate=true; maskLavaGlow();
 }
 const oreG=new THREE.OctahedronGeometry(.2,0);
 /* instance scattering: cristais, pedras e árvores em InstancedMesh */
