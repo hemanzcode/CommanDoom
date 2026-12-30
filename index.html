@@ -19,6 +19,8 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--dim);font:500 12px va
 #app #intro{background:radial-gradient(ellipse at 50% 115%,#8a2408 0%,#2a0a05 45%,#0d0606 75%)}
 .menu h2{font-size:38px;letter-spacing:.06em;text-transform:uppercase;color:#ff7a2a;text-shadow:0 0 14px #c0280a,0 3px 0 #3a0a02;text-align:center}
 #stage::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 110px 20px rgba(120,20,0,.55)}
+#grade{position:absolute;inset:0;pointer-events:none;z-index:1;background:linear-gradient(180deg,rgba(255,150,80,.07),rgba(40,10,6,.16) 70%,rgba(10,4,4,.22));mix-blend-mode:soft-light}
+html.touch #grade,html.touch #stage::after{opacity:.4}
 </style></head><body>
 <title>CommanDoom</title>
 <meta name="claude:search" content="Jogo de estratégia em tempo real (RTS) isométrico feito com three.js. Você constrói uma base, colhe cristais, produz fuzileiros, tanques e colheitadeiras e destrói o Centro de Comando inimigo controlado pela IA. Visual militar em cinza e ciano, no estilo dos clássicos de base e recursos.">
@@ -229,7 +231,7 @@ html.touch #fsBtn{display:inline-block}
 
 <div id="app">
   <div id="stage">
-    <canvas id="gl"></canvas><canvas id="ov"></canvas>
+    <canvas id="gl"></canvas><canvas id="ov"></canvas><div id="grade"></div>
     <div id="hud">
       <div class="chip"><span class="k">CRÉDITOS</span><b id="cash">0</b></div>
       <div class="chip" id="pwChip"><span class="k">ENERGIA</span><b id="pw">0/0</b></div>
@@ -482,7 +484,7 @@ const PBR=(()=>{
   const panel=(c,w,hh,x,y,z)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,hh),new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);env.add(m)};
   panel(0xfff1dc,14,14,-8,14,6); panel(0x9fc4ff,20,7,12,6,8); panel(0xff5a18,40,8,0,-7,-12); panel(0xff8a3a,16,5,-14,1,-6);
   const pm=new THREE.PMREMGenerator(R); scene.environment=pm.fromScene(env,.03).texture; pm.dispose(); }
-R.toneMapping=THREE.ACESFilmicToneMapping; R.toneMappingExposure=.95;
+R.toneMapping=THREE.ACESFilmicToneMapping; R.toneMappingExposure=GFXLOW?.98:1.02;
 const SURF_NS={metal:.78,concrete:.82,rock:1.08,paint:.42,crystal:.38};
 const mat=(c,o={})=>{const surf=o.surf||'metal', maps=PBR[surf]||PBR.metal, opt=Object.assign({color:c,roughness:.72,metalness:.25,flatShading:surf!=='crystal',normalMap:maps.normal,roughnessMap:maps.rough,envMapIntensity:.72},o);
   delete opt.surf; const m=new THREE.MeshStandardMaterial(opt); const ns=SURF_NS[surf]||.75; m.normalScale.set(ns,ns); if(o.emissive){m.toneMapped=false;m.envMapIntensity=surf==='crystal'?.55:.12} return m};
