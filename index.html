@@ -1248,14 +1248,14 @@ function addBuilding(type,team,tx,ty,instant){
 
 /* ---------- heróis: Yuki e Cyborg ---------- */
 Object.assign(DEF,{
-  yuki:{k:'u',hero:true,hp:70,speed:3.4,range:6.4,dmg:46,cd:1.5,cost:1500,time:16,name:'Yuki',armor:'inf',r:.22,proj:'em',top:.62,from:'barracks',need:'lab',sight:8},
-  cyborg:{k:'u',hero:true,hp:190,speed:2.9,range:5.4,dmg:12,cd:.16,cost:1500,time:16,name:'Cyborg',armor:'inf',r:.3,proj:'tracer',top:1.05,from:'barracks',need:'lab',sight:8,aa:true}
+  yuki:{k:'u',hero:true,hp:70,speed:3.4,range:6.4,dmg:46,cd:1.5,cost:1500,time:16,name:'Yuki',armor:'inf',r:.36,proj:'em',top:1.7,from:'barracks',need:'lab',sight:10},
+  cyborg:{k:'u',hero:true,hp:190,speed:2.9,range:5.4,dmg:12,cd:.16,cost:1500,time:16,name:'Cyborg',armor:'inf',r:.32,proj:'tracer',top:1.42,from:'barracks',need:'lab',sight:8,aa:true}
 });
 DMG.em={inf:.55,veh:2.35,bld:1.55,air:.45};
 DEF.barracks.prod.push('yuki','cyborg'); UNITS.push('yuki','cyborg');
 Object.assign(DEF,{
-  spider:{k:'u',creature:true,hp:95,speed:4.7,range:1.45,dmg:12,cd:.5,name:'Aranha Mutante',armor:'inf',r:.4,proj:'bite',top:.62,sight:7,bounty:35},
-  worm:{k:'u',creature:true,hp:300,speed:2.15,range:2.2,dmg:52,cd:1.55,name:'Verme Gigante',armor:'veh',r:.58,proj:'crush',top:1.25,sight:6,bounty:75,burrow:true}
+  spider:{k:'u',creature:true,hp:95,speed:4.7,range:1.7,dmg:12,cd:.5,name:'Aranha Mutante',armor:'inf',r:.62,proj:'bite',top:1.15,sight:7,bounty:35},
+  worm:{k:'u',creature:true,hp:300,speed:2.15,range:2.4,dmg:52,cd:1.55,name:'Verme Gigante',armor:'veh',r:.7,proj:'crush',top:1.55,sight:6,bounty:75,burrow:true}
 });
 const MUT_TEAM=2, MUTCOL='#7dff4a', MUT_GRACE=180;
 let creaturesOn=true;
@@ -1269,7 +1269,7 @@ function heroTaken(team,type){
   return ents.some(b=>b.team===team&&b.queue&&b.queue.some(q=>q.type===type));
 }
 function heroPlaceholder(type,team){
-  const g=new THREE.Group(), col=type==='yuki'?0x35d0ff:0xff6a3a, h=type==='yuki'?.56:1.02;
+  const g=new THREE.Group(), col=type==='yuki'?0x35d0ff:0xff6a3a, h=type==='yuki'?1.62:1.32;
   const body=new THREE.Mesh(new THREE.CapsuleGeometry(.12,h*.55,3,6),new THREE.MeshStandardMaterial({color:col,roughness:.55}));
   body.position.y=h*.48; body.castShadow=true; g.add(body);
   const head=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),new THREE.MeshStandardMaterial({color:0xd8c2b0}));
@@ -1278,7 +1278,7 @@ function heroPlaceholder(type,team){
 function fitHero(root,type){
   root.updateMatrixWorld(true);
   let box=new THREE.Box3().setFromObject(root), h=Math.max(.2,box.max.y-box.min.y);
-  const want=type==='yuki'?.56:1.32;
+  const want=type==='yuki'?1.62:1.32;
   root.scale.multiplyScalar(want/h);
   root.updateMatrixWorld(true);
   box=new THREE.Box3().setFromObject(root);
@@ -1346,7 +1346,7 @@ function beginYukiShot(u,tgt){
   if(!tgt||tgt.dead)return;
   u.holdCd=true; u.cd=u.def.cd; u.yshot={tgt,t:0,fired:false};
   heroPlay(u,'fire',true);
-  if(window.EMShot){const c=EMShot.charge(()=>{const p=heroMuzzle(u)||new THREE.Vector3(u.x,u.y+.4,u.z); return {pos:p,dir:new THREE.Vector3(Math.sin(u.ang),0,Math.cos(u.ang))}},.2); EMShot.setChargeScale(c,.85)}
+  if(window.EMShot){const c=EMShot.charge(()=>{const p=heroMuzzle(u)||new THREE.Vector3(u.x,u.y+.95,u.z); return {pos:p,dir:new THREE.Vector3(Math.sin(u.ang),0,Math.cos(u.ang))}},.2); EMShot.setChargeScale(c,1.15)}
 }
 function beginNade(u,tgt){
   u.nade={tgt,t:0,released:false}; u.nadeCd=9; u.path=[];
@@ -1627,7 +1627,7 @@ function addUnit(type,team,x,z){
   const d=DEF[type];
   const e={id:nextId++,type,def:d,team,k:'u',hp:d.hp,max:d.hp,x,z,path:[],order:{type:'idle'},cd:0,repath:0,scan:0,ang:team===MUT_TEAM?Math.random()*6.28:team?Math.PI*.75:-Math.PI*.25,rad:d.r,dead:false,hit:0,h:{state:'find',load:0,t:0,wait:0}};
   if(d.creature){e.burrowed=false;e.mutSt=type==='worm'?'emerge':'hunt';e.emT=0;e.huntT=8+Math.random()*5}
-  e.y=hgt(x,z); e.mesh=d.creature?buildCreature(type):d.hero?makeHeroMesh(type,team):useModel(buildMesh(type,team),type,team); if(!d.air)addContact(e.mesh,d.creature?(type==='worm'?1.9:1.55):d.r*3.4,d.creature?(type==='worm'?2.3:1.55):d.r*3.4); e.mesh.position.set(x,e.y,z); e.mesh.userData.ent=e; scene.add(e.mesh); ents.push(e);
+  e.y=hgt(x,z); e.mesh=d.creature?buildCreature(type):d.hero?makeHeroMesh(type,team):useModel(buildMesh(type,team),type,team); if(!d.air)addContact(e.mesh,d.creature?(type==='worm'?2.4:2.1):d.r*3.4,d.creature?(type==='worm'?3.0:2.1):d.r*3.4); e.mesh.position.set(x,e.y,z); e.mesh.userData.ent=e; scene.add(e.mesh); ents.push(e);
   if(type==='harvester')e.order={type:'harvest'};
   return e;
 }
@@ -2857,10 +2857,10 @@ function frame(now){
 /* ---------- criaturas mutantes neutras ---------- */
 const nests=[];
 let mutSpawnT=0, mutAnnounced=false, mutWave=0;
-const MUTG=mat(0x163818,{emissive:0x146b22,emissiveIntensity:.42,roughness:.72,surf:'paint'});
-const MUTD=mat(0x0c1c0e,{roughness:.88,surf:'paint'});
-const MUTE=mat(0x7dff4a,{emissive:0x39ff14,emissiveIntensity:1.2,roughness:.32});
-const MUTB=mat(0x245028,{emissive:0x0c4a16,emissiveIntensity:.28,roughness:.7,surf:'paint'});
+const MUTG=mat(0x2f8a28,{emissive:0x3dff4a,emissiveIntensity:.85,roughness:.55,surf:'paint'});
+const MUTD=mat(0x143016,{emissive:0x0d4a14,emissiveIntensity:.25,roughness:.8,surf:'paint'});
+const MUTE=mat(0xb6ff62,{emissive:0x7dff3a,emissiveIntensity:1.45,roughness:.28});
+const MUTB=mat(0x3aa832,{emissive:0x1fbf38,emissiveIntensity:.7,roughness:.58,surf:'paint'});
 function buildCreature(type){
   const g=new THREE.Group();
   if(type==='spider'){
@@ -2876,17 +2876,17 @@ function buildCreature(type){
       const shin=BOX(.035,.2,.035,MUTG,side*.26,-.08,.1); shin.rotation.z=side*.25;
       lg.add(thigh,shin); g.add(lg); legs.push(lg);
     }
-    g.userData.legs=legs; g.userData.baseScale=1.58; g.scale.setScalar(1.58);
+    g.userData.legs=legs; g.userData.baseScale=2.7; g.scale.setScalar(2.7);
   }else{
     const segs=[];
     for(let i=0;i<6;i++){
-      const r=.24-i*.02, s=SPH(r,i%2?MUTG:MUTB,0,.2+r*.15,-i*.26);
-      s.scale.set(1.18,.88,1.22); s.userData.by=s.position.y; g.add(s); segs.push(s);
-      g.add(SPH(.035,MUTE,.14,.26,-i*.26));
+      const r=.30-i*.022, s=SPH(r,i%2?MUTG:MUTB,0,.28+r*.2,-i*.32);
+      s.scale.set(1.2,.95,1.25); s.userData.by=s.position.y; g.add(s); segs.push(s);
+      g.add(SPH(.045,MUTE,.16,.34,-i*.32));
     }
-    const mouth=mesh(new THREE.TorusGeometry(.15,.042,6,12),MUTD,0,.28,.24); mouth.rotation.x=Math.PI/2; g.add(mouth);
-    for(let i=0;i<6;i++){const a=i*Math.PI/3; g.add(SPH(.028,MUTE,Math.cos(a)*.12,.28,.24+Math.sin(a)*.1))}
-    g.userData.segs=segs; g.userData.baseScale=1.48; g.scale.setScalar(1.48);
+    const mouth=mesh(new THREE.TorusGeometry(.18,.05,6,12),MUTD,0,.36,.3); mouth.rotation.x=Math.PI/2; g.add(mouth);
+    for(let i=0;i<6;i++){const a=i*Math.PI/3; g.add(SPH(.034,MUTE,Math.cos(a)*.14,.36,.3+Math.sin(a)*.12))}
+    g.userData.segs=segs; g.userData.baseScale=1.85; g.scale.setScalar(1.85);
   }
   return g;
 }
@@ -3470,9 +3470,13 @@ window.CD={
   look(x,z){target.set(x,0,z)},
   creatures(on){if(on!==undefined){creaturesOn=!!on;document.querySelectorAll('#mutants button').forEach(x=>x.classList.toggle('on',(x.dataset.c==='1')===creaturesOn))}return creaturesOn},
   spawnMutant(type,x,z){if(NET.on&&NET.role==='guest')return null;const e=type==='worm'?spawnWormAt(x??0,z??0):spawnSpiderAt(x??0,z??0);return e?e.id:null},
-  mutants(){return ents.filter(e=>!e.dead&&e.def&&e.def.creature).map(e=>({id:e.id,type:e.type,x:+e.x.toFixed(2),z:+e.z.toFixed(2),hp:Math.round(e.hp),bur:!!e.burrowed,st:e.mutSt,team:e.team}))},
+  mutants(){return ents.filter(e=>!e.dead&&e.def&&e.def.creature).map(e=>({id:e.id,type:e.type,x:+e.x.toFixed(2),z:+e.z.toFixed(2),hp:Math.round(e.hp),bur:!!e.burrowed,st:e.mutSt,em:+(e.emT||0).toFixed(2),team:e.team}))},
+  zoom(h){camH=clamp(h,12,40);applyCam()},
+  selectId(id){const e=byId(id); if(e) setSel([e]); return !!e},
   nests(){return nests.map(n=>({x:+n.x.toFixed(2),z:+n.z.toFixed(2)}))},
-  hurtId(id,dmg){const e=byId(id);if(e)hurt(e,dmg||9999,{team:ME,k:'u',dead:false});return e?Math.round(e.hp):null}
+  hurtId(id,dmg){const e=byId(id);if(e)hurt(e,dmg||9999,{team:ME,k:'u',dead:false});return e?Math.round(e.hp):null},
+  spawnNear(type,dx,dz){const hq=ents.find(e=>!e.dead&&e.team===ME&&e.type==='hq'); if(!hq||!DEF[type])return null; const e=addUnit(type,ME,hq.x+(dx||0),hq.z+(dz||0)); return e?e.id:null},
+  heights(){const out={}; for(const e of ents){if(e.dead||!e.mesh)continue; e.mesh.updateMatrixWorld(true); const b=new THREE.Box3().setFromObject(e.mesh); out[e.type+':'+e.id]={h:+(b.max.y-b.min.y).toFixed(3),r:e.rad,top:e.def.top,sight:e.def.sight||6}} return out}
 };
 
 requestAnimationFrame(frame);
