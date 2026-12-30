@@ -406,7 +406,7 @@ const R=new THREE.WebGLRenderer({canvas:glc,antialias:!COARSE,powerPreference:'h
 R.setPixelRatio(Math.min(devicePixelRatio||1,COARSE?1.35:2));
 R.outputEncoding=THREE.sRGBEncoding;
 R.shadowMap.enabled=true; R.shadowMap.type=COARSE?THREE.BasicShadowMap:THREE.PCFSoftShadowMap;
-const scene=new THREE.Scene(); scene.background=new THREE.Color(0x120605);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x120605); scene.fog=new THREE.FogExp2(0x120605,.0055);
 const cam=new THREE.OrthographicCamera(-1,1,1,-1,1,400);
 const CAMOFF=new THREE.Vector3(40,48,40);
 let camH=20, W=1,H=1, DPR=1; const target=new THREE.Vector3(0,0,0);
@@ -423,6 +423,7 @@ scene.add(new THREE.HemisphereLight(0xffb59a,0x3a140c,.4));
 const sun=new THREE.DirectionalLight(0xffd2b0,.8); sun.position.set(-26,46,16); sun.castShadow=true;
 sun.shadow.mapSize.set(COARSE?1024:2048,COARSE?1024:2048); const sc=sun.shadow.camera; sc.left=-46;sc.right=46;sc.top=46;sc.bottom=-46;sc.near=1;sc.far=140; sun.shadow.bias=-.0006;
 scene.add(sun);
+const rim=new THREE.DirectionalLight(0x5aa8d8,.28); rim.position.set(28,22,-24); scene.add(rim);
 
 /* ---------- materiais e primitivas ---------- */
 /* ---------- PBR: relevo e rugosidade gerados por código + ambiente para reflexos ---------- */
@@ -444,8 +445,8 @@ const PBR=(()=>{
   const panel=(c,w,hh,x,y,z)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,hh),new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);env.add(m)};
   panel(0xfff1dc,14,14,-8,14,6); panel(0x9fc4ff,20,7,12,6,8); panel(0xff5a18,40,8,0,-7,-12); panel(0xff8a3a,16,5,-14,1,-6);
   const pm=new THREE.PMREMGenerator(R); scene.environment=pm.fromScene(env,.03).texture; pm.dispose(); }
-R.toneMapping=THREE.ACESFilmicToneMapping; R.toneMappingExposure=.85;
-const mat=(c,o={})=>{const m=new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.75,metalness:.2,flatShading:true,normalMap:PBR.normal,roughnessMap:PBR.rough,envMapIntensity:.55},o));m.normalScale.set(.6,.6);if(o.emissive){m.toneMapped=false;m.envMapIntensity=.1}return m};
+R.toneMapping=THREE.ACESFilmicToneMapping; R.toneMappingExposure=.95;
+const mat=(c,o={})=>{const m=new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.72,metalness:.25,flatShading:true,normalMap:PBR.normal,roughnessMap:PBR.rough,envMapIntensity:.72},o));m.normalScale.set(.75,.75);if(o.emissive){m.toneMapped=false;m.envMapIntensity=.12}return m};
 const MT={steel:mat(0x7a8791),dark:mat(0x38424a),mid:mat(0x56626b),glass:mat(0x10202a,{emissive:0x0b3a4a,roughness:.3}),
   team:[mat(0x35d0ff,{emissive:0x0c4d63,roughness:.5}),mat(0xff6a3a,{emissive:0x6a210a,roughness:.5})],
   rock:mat(0x59605a),pine:mat(0x2d4a34),trunk:mat(0x4a3a2c),ore:mat(0x4ff0d0,{emissive:0x1a9c88,roughness:.3})};
