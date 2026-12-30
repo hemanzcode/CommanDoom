@@ -493,7 +493,21 @@ const mesh=(g,m,x=0,y=0,z=0)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z)
 const blobC=document.createElement('canvas'); blobC.width=blobC.height=64;
 {const g=blobC.getContext('2d'),grd=g.createRadialGradient(32,32,3,32,32,30);grd.addColorStop(0,'rgba(0,0,0,.58)');grd.addColorStop(.52,'rgba(0,0,0,.22)');grd.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=grd;g.fillRect(0,0,64,64)}
 const blobMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(blobC),transparent:true,depthWrite:false,opacity:GFXLOW?.72:.9});
-function addContact(mesh,sx,sz){const p=new THREE.Mesh(new THREE.PlaneGeometry(sx,sz),blobMat);p.rotation.x=-Math.PI/2;p.position.y=.028;p.renderOrder=1;mesh.add(p)}
+const contactMesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),blobMat,256);
+contactMesh.frustumCulled=false; contactMesh.renderOrder=1; contactMesh.count=0; contactMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(contactMesh);
+function addContact(mesh,sx,sz){mesh.userData.contact=[sx,sz]}
+function syncContacts(){
+  let n=0;
+  for(const e of ents){
+    if(e.dead||!e.mesh.visible||!e.mesh.userData.contact||n>=256)continue;
+    if(frustumReady&&!inView(e.x,(e.y||0)+.2,e.z,2.6))continue;
+    const [sx,sz]=e.mesh.userData.contact;
+    _idummy.position.set(e.x,(e.k==='u'&&e.def.air?hgt(e.x,e.z): (e.y||0))+.03,e.z);
+    _idummy.rotation.set(-Math.PI/2,0,e.ang||0); _idummy.scale.set(sx,sz,1); _idummy.updateMatrix();
+    contactMesh.setMatrixAt(n++,_idummy.matrix);
+  }
+  contactMesh.count=n; contactMesh.instanceMatrix.needsUpdate=true;
+}
 const BOX=(w,h,d,m,x=0,y=0,z=0)=>mesh(new THREE.BoxGeometry(w,h,d),m,x,y+h/2,z);
 const CYL=(r,h,m,x=0,y=0,z=0,s=14)=>mesh(new THREE.CylinderGeometry(r,r,h,s),m,x,y+h/2,z);
 const SPH=(r,m,x=0,y=0,z=0)=>mesh(new THREE.SphereGeometry(r,10,8),m,x,y,z);
@@ -2352,7 +2366,7 @@ function frame(now){
   updAudioDyn(dt);
   {const bl=Math.sin(now/230)>0;MT.lampR.emissiveIntensity=bl?1.4:.1;MT.lampG.emissiveIntensity=bl?.1:1.2;MT.lampA.emissiveIntensity=Math.sin(now/400)>.3?1.2:.2}
   if(MAP==='inferno'){const pulse=.5+.5*Math.sin(now/680); ground.material.emissiveIntensity=.78+.34*pulse; setLavaLights(pulse)}
-  if($('intro').hidden){refreshFrustum(); syncDecorFog(); R.render(scene,cam); drawOv();}
+  if($('intro').hidden){refreshFrustum(); syncDecorFog(); syncContacts(); R.render(scene,cam); drawOv();}
   cashShown+=(cash[ME]-cashShown)*Math.min(1,dt*10); $('cash').textContent=Math.round(cashShown).toLocaleString('pt-BR');
   $('ucount').textContent=ents.filter(e=>e.team===ME&&e.k==='u').length;
   if($('netCode'))$('netCode').textContent=NET.code||'—';
