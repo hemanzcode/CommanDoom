@@ -45,6 +45,8 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--
 #cash{color:var(--gold)}
 #help{position:absolute;left:12px;bottom:10px;right:12px;font:400 11px var(--mono);color:var(--dim);background:rgba(11,15,19,.7);padding:5px 8px;pointer-events:none}
 #toast{position:absolute;top:64px;left:50%;transform:translateX(-50%);background:rgba(11,15,19,.92);border:1px solid var(--line);padding:7px 14px;font:500 13px var(--display);opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+#netStall{position:absolute;top:108px;left:50%;transform:translateX(-50%);background:rgba(42,18,12,.94);border:1px solid #ff6a3a;padding:8px 14px;font:600 13px var(--display);color:#ffd2c2;z-index:6;pointer-events:none;max-width:min(420px,86%);text-align:center}
+#netStall[hidden]{display:none}
 #toast.on{opacity:1}
 #side{border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;gap:10px;padding:10px;overflow-y:auto;min-height:0}
 #side h1{margin:0;font:700 13px var(--display);letter-spacing:.22em;color:var(--me)}
@@ -241,6 +243,7 @@ html.touch #fsBtn{display:inline-block}
     </div>
     <div id="storm"></div>
     <div id="toast"></div>
+    <div id="netStall" hidden>Reconectando… o estado da partida parou de chegar.</div>
     <div id="tools"><button data-t="amove">Atacar</button><button data-t="stop">Parar</button><button data-t="all">Todos</button><button data-t="area">Área</button><button data-t="home">Base</button><button data-t="cancel" aria-label="Cancelar">✕</button><button data-t="pause">Pausa</button><button data-t="zin" aria-label="Aproximar">+</button><button data-t="zout" aria-label="Afastar">−</button></div>
     <div id="pbar" hidden><button id="pok">Construir</button><button id="pno">Cancelar</button></div>
     <div id="thint" hidden>Toque para selecionar e comandar. Arraste para mover a câmera, pinça para zoom. Use Área para selecionar várias unidades.<br><button class="btn" id="thintOk" type="button">ENTENDI</button></div>
@@ -262,7 +265,7 @@ html.touch #fsBtn{display:inline-block}
         </div>
         <div class="seg" id="mode"><button type="button" data-md="sp" class="on">Contra o computador</button><button type="button" data-md="mp">Multiplayer</button></div>
         <div class="seg" id="diff"><button data-d="easy">Fácil</button><button data-d="normal" class="on">Normal</button><button data-d="hard">Difícil</button></div>
-        <div class="seg" id="mutants" role="group" aria-label="Criaturas mutantes"><button type="button" data-c="1" class="on">Criaturas: ligadas</button><button type="button" data-c="0">Criaturas: desligadas</button></div>
+        <div class="seg" id="mutants" role="group" aria-label="Criaturas mutantes" hidden><button type="button" data-c="1" class="on">Criaturas: ligadas</button><button type="button" data-c="0">Criaturas: desligadas</button></div>
         <div id="mpBox" hidden>
           <div id="mpLobby">
             <button class="btn" id="mpQuick" type="button">PARTIDA RÁPIDA</button>
@@ -300,7 +303,7 @@ html.touch #fsBtn{display:inline-block}
           <dt>Comando</dt><dd>botão direito move ou ataca; com um prédio de produção selecionado, define o ponto de reunião</dd>
           <dt>Celular</dt><dd>toque seleciona e comanda; arraste move a câmera; pinça ou +/− dá zoom; Área seleciona em caixa; Atacar, Parar, Todos, Base, Pausa e Cancelar ficam na barra inferior</dd>
         <dt>Câmera</dt><dd>Q e E giram, N volta ao ângulo inicial, ou use os botões ⟲ ⟳ na tela</dd>
-          <dt>Criaturas</dt><dd>aranhas e vermes radioativos atacam os dois lados. Surgem depois dos primeiros minutos, a partir de ninhos no mapa. Os vermes saem do chão. Abatê-los rende créditos. Dá para desligar no menu; no multiplayer vale a escolha de quem criou a sala</dd>
+          <dt>Criaturas</dt><dd>na Arena não aparecem. Ficam reservadas à campanha Nave Alienígena: aranhas e vermes que atacam os dois lados, surgem depois dos primeiros minutos e rendem créditos. O interruptor da campanha, e a prévia de desenvolvimento, continuam no código</dd>
           <dt>Multiplayer</dt><dd>use Partida rápida, toque numa sala aberta ou entre com o código/link. Cada um comanda o próprio exército no celular ou no computador</dd>
         </dl></details>
       </div>
@@ -1232,7 +1235,7 @@ buildDecorInstances();
 /* ---------- entidades ---------- */
 let nextId=1; let ents=[]; const cash=[2500,3500];
 let ME=0; const mine=e=>e&&e.team===ME, foeOf=t=>1-t;
-const NET={on:false,role:null,code:'',peer:null,conn:null,ready:false,started:false,snapT:0,lastSnap:0,guestFac:0,hostFac:0,guestMap:null,ping:0};
+const NET={on:false,role:null,code:'',peer:null,conn:null,ready:false,started:false,snapT:0,lastSnap:0,guestFac:0,hostFac:0,guestMap:null,ping:0,seq:0,lastSeq:0,snapQ:[],lastSnapAt:0,guestAckAt:0,resyncAt:0,ackAt:0,needFull:false,dropSnaps:false,stall:false,fullOreAt:0};
 let constructs=[null,null];
 const FACN=[0,1];
 
@@ -1248,20 +1251,27 @@ function addBuilding(type,team,tx,ty,instant){
 
 /* ---------- heróis: Yuki e Cyborg ---------- */
 Object.assign(DEF,{
-  yuki:{k:'u',hero:true,hp:70,speed:3.4,range:6.4,dmg:46,cd:1.5,cost:1500,time:16,name:'Yuki',armor:'inf',r:.36,proj:'em',top:1.7,from:'barracks',need:'lab',sight:10},
+  yuki:{k:'u',hero:true,hp:70,speed:3.4,range:6.4,dmg:46,cd:1.5,cost:1500,time:16,name:'Yuki',armor:'inf',r:.22,proj:'em',top:.62,from:'barracks',need:'lab',sight:8},
   cyborg:{k:'u',hero:true,hp:190,speed:2.9,range:5.4,dmg:12,cd:.16,cost:1500,time:16,name:'Cyborg',armor:'inf',r:.32,proj:'tracer',top:1.42,from:'barracks',need:'lab',sight:8,aa:true}
 });
 DMG.em={inf:.55,veh:2.35,bld:1.55,air:.45};
 DEF.barracks.prod.push('yuki','cyborg'); UNITS.push('yuki','cyborg');
 Object.assign(DEF,{
-  spider:{k:'u',creature:true,hp:95,speed:4.7,range:1.7,dmg:12,cd:.5,name:'Aranha Mutante',armor:'inf',r:.62,proj:'bite',top:1.15,sight:7,bounty:35},
-  worm:{k:'u',creature:true,hp:300,speed:2.15,range:2.4,dmg:52,cd:1.55,name:'Verme Gigante',armor:'veh',r:.7,proj:'crush',top:1.55,sight:6,bounty:75,burrow:true}
+  spider:{k:'u',creature:true,hp:95,speed:4.7,range:1.75,dmg:12,cd:.5,name:'Aranha Mutante',armor:'inf',r:.55,proj:'bite',top:1.05,sight:7,bounty:35},
+  worm:{k:'u',creature:true,hp:300,speed:2.15,range:2.5,dmg:52,cd:1.55,name:'Verme Gigante',armor:'veh',r:.62,proj:'crush',top:1.35,sight:6,bounty:75,burrow:true}
 });
 const MUT_TEAM=2, MUTCOL='#7dff4a', MUT_GRACE=180;
-let creaturesOn=true;
+let campaignOn=false, creaturesOn=false;
+function creaturesActive(){return !!(campaignOn&&creaturesOn)}
+function syncCreatureUi(){
+  const box=$('mutants'); if(box)box.hidden=!campaignOn;
+  if(!campaignOn)creaturesOn=false;
+  document.querySelectorAll('#mutants button').forEach(x=>x.classList.toggle('on',(x.dataset.c==='1')===creaturesOn));
+}
 const teamCol=t=>t===MUT_TEAM?MUTCOL:TEAMCOL[t];
 const HERO_GLB={yuki:null,cyborg:null};
 const heroNades=[];
+const NADE_GEO=new THREE.SphereGeometry(.16,8,6), NADE_MAT=new THREE.MeshStandardMaterial({color:0x3a4030});
 function teamFac(team){return NET.on?FACN[team]:(team===0?FAC:(FAC?0:1))}
 function heroFor(team){return teamFac(team)?'cyborg':'yuki'}
 function heroTaken(team,type){
@@ -1269,7 +1279,7 @@ function heroTaken(team,type){
   return ents.some(b=>b.team===team&&b.queue&&b.queue.some(q=>q.type===type));
 }
 function heroPlaceholder(type,team){
-  const g=new THREE.Group(), col=type==='yuki'?0x35d0ff:0xff6a3a, h=type==='yuki'?1.62:1.32;
+  const g=new THREE.Group(), col=type==='yuki'?0x35d0ff:0xff6a3a, h=type==='yuki'?.56:1.32;
   const body=new THREE.Mesh(new THREE.CapsuleGeometry(.12,h*.55,3,6),new THREE.MeshStandardMaterial({color:col,roughness:.55}));
   body.position.y=h*.48; body.castShadow=true; g.add(body);
   const head=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),new THREE.MeshStandardMaterial({color:0xd8c2b0}));
@@ -1278,7 +1288,7 @@ function heroPlaceholder(type,team){
 function fitHero(root,type){
   root.updateMatrixWorld(true);
   let box=new THREE.Box3().setFromObject(root), h=Math.max(.2,box.max.y-box.min.y);
-  const want=type==='yuki'?1.62:1.32;
+  const want=type==='yuki'?.56:1.32;
   root.scale.multiplyScalar(want/h);
   root.updateMatrixWorld(true);
   box=new THREE.Box3().setFromObject(root);
@@ -1626,8 +1636,8 @@ window.EMShot=EMShot;
 function addUnit(type,team,x,z){
   const d=DEF[type];
   const e={id:nextId++,type,def:d,team,k:'u',hp:d.hp,max:d.hp,x,z,path:[],order:{type:'idle'},cd:0,repath:0,scan:0,ang:team===MUT_TEAM?Math.random()*6.28:team?Math.PI*.75:-Math.PI*.25,rad:d.r,dead:false,hit:0,h:{state:'find',load:0,t:0,wait:0}};
-  if(d.creature){e.burrowed=false;e.mutSt=type==='worm'?'emerge':'hunt';e.emT=0;e.huntT=8+Math.random()*5}
-  e.y=hgt(x,z); e.mesh=d.creature?buildCreature(type):d.hero?makeHeroMesh(type,team):useModel(buildMesh(type,team),type,team); if(!d.air)addContact(e.mesh,d.creature?(type==='worm'?2.4:2.1):d.r*3.4,d.creature?(type==='worm'?3.0:2.1):d.r*3.4); e.mesh.position.set(x,e.y,z); e.mesh.userData.ent=e; scene.add(e.mesh); ents.push(e);
+  if(d.creature){e.burrowed=type==='worm';e.mutSt=type==='worm'?'under':'wander';e.emT=0;e.huntT=0;e.wanderT=0;e.dest=null}
+  e.y=hgt(x,z); e.mesh=d.creature?buildCreature(type):d.hero?makeHeroMesh(type,team):useModel(buildMesh(type,team),type,team); if(!d.air)addContact(e.mesh,d.creature?(type==='worm'?2.2:2.5):d.r*3.4,d.creature?(type==='worm'?2.8:2.5):d.r*3.4); e.mesh.position.set(x,e.y,z); e.mesh.userData.ent=e; if(e.burrowed)e.mesh.visible=false; scene.add(e.mesh); ents.push(e);
   if(type==='harvester')e.order={type:'harvest'};
   return e;
 }
@@ -2279,9 +2289,9 @@ stage.addEventListener('mousedown',e=>{
 window.addEventListener('mousemove',e=>{
   if(fromTouch())return;
   const [x,y]=rel(e); mouse.x=x;mouse.y=y;mouse.in=x>=0&&y>=0&&x<=W&&y<=H;
-  if(pan){const ppu=H/camH,dx=e.clientX-pan.x,dy=e.clientY-pan.y;target.addScaledVector(rightV,-dx/ppu);target.addScaledVector(fwdV,dy/(ppu*SQ));clampT();pan.x=e.clientX;pan.y=e.clientY}
+  if(pan){const ppu=H/camH,dx=e.clientX-pan.x,dy=e.clientY-pan.y;target.addScaledVector(rightV,-dx/ppu);target.addScaledVector(fwdV,dy/(ppu*SQ));clampT();pan.x=e.clientX;pan.y=e.clientY;applyCam()}
   if(drag){drag.x=x;drag.y=y}
-  if(placing)updateGhost(x,y);
+  if(placing){applyCam();updateGhost(x,y)}
 });
 window.addEventListener('mouseup',e=>{
   if(fromTouch()){drag=null;pan=null;miniDrag=false;return}
@@ -2289,7 +2299,7 @@ window.addEventListener('mouseup',e=>{
   if(e.button===0&&drag){const d=drag;drag=null;if(Math.hypot(d.x-d.sx,d.y-d.sy)<5)clickSelect(d.sx,d.sy,d.shift);else boxSelect(d)}
   miniDrag=false;
 });
-stage.addEventListener('wheel',e=>{e.preventDefault();camH=clamp(camH*(e.deltaY>0?1.1:.9),12,40);applyCam()},{passive:false});
+stage.addEventListener('wheel',e=>{e.preventDefault();camH=clamp(camH*(e.deltaY>0?1.1:.9),12,40);applyCam();if(placing&&mouse.in)updateGhost(mouse.x,mouse.y)},{passive:false});
 window.addEventListener('keydown',e=>{
   if(e.target.tagName==='BUTTON'&&(e.key===' '||e.key==='Enter'))return;
   const k=e.key.toLowerCase(); keys.add(k);
@@ -2341,7 +2351,7 @@ function drawMini(){
   mx.setTransform(MK/TS,MK*SQ/TS,-MK/TS,MK*SQ/TS,MW/2,MH/2-N*MK*SQ); mx.drawImage(fc,0,0);
   mx.setTransform(1,0,0,1,0,0);
   for(const n of nests){if(vis[n.i]===0)continue;const [x,y]=m2s(n.x+N/2,n.z+N/2);mx.fillStyle=MUTCOL;mx.fillRect(x-3,y-3,6,6)}
-  for(const e of ents){if(e.dead||e.burrowed||!e.mesh.visible)continue;const [x,y]=m2s(e.x+N/2,e.z+N/2);mx.fillStyle=teamCol(e.team);
+  for(const e of ents){if(e.dead)continue; if(e.burrowed){if(!wormSeen(e))continue; const [x,y]=m2s(e.x+N/2,e.z+N/2); mx.fillStyle='#8a6840'; mx.fillRect(x-2,y-2,5,5); continue} if(!e.mesh.visible)continue;const [x,y]=m2s(e.x+N/2,e.z+N/2);mx.fillStyle=teamCol(e.team);
     if(e.k==='b'){mx.fillRect(x-4,y-3,8,6)}else{mx.fillRect(x-2,y-2,e.def.creature?5:4,e.def.creature?5:4)}}
   const cs=[[0,0],[W,0],[W,H],[0,H]].map(([px,py])=>{const g=groundAt(px,py);return g?m2s(g.x+N/2,g.z+N/2):[0,0]});
   mx.strokeStyle='rgba(255,255,255,.8)';mx.lineWidth=1.5;mx.beginPath();cs.forEach((c,i)=>i?mx.lineTo(c[0],c[1]):mx.moveTo(c[0],c[1]));mx.closePath();mx.stroke();
@@ -2810,6 +2820,7 @@ function tick(dt){
   if(NET.on&&NET.role==='host')hostBroadcast(dt);
 }
 function guestFrame(dt){
+  drainGuestSnaps();
   pw=powerOf(ME);
   for(const e of ents){
     if(e.dead)continue;
@@ -2821,6 +2832,10 @@ function guestFrame(dt){
 }
 function frame(now){
   requestAnimationFrame(frame);
+  try{ frameInner(now); }
+  catch(err){ console.error(err); if(NET.on&&NET.role==='guest'&&NET.started) requestResync(); }
+}
+function frameInner(now){
   let dt=Math.min(.05,Math.max(0,(now-last)/1000)); last=now;
   // câmera
   if(!paused){
@@ -2832,11 +2847,14 @@ function frame(now){
     if(mx2||my){target.addScaledVector(rightV,mx2*sp);target.addScaledVector(fwdV,my*sp);clampT()}
   }
   if(!paused&&!over){if(NET.on&&NET.role==='guest')guestFrame(dt);else tick(dt)}
+  if(NET.on&&NET.role==='guest')watchGuestLink();
   applyCam(); refreshFrustum(); fitShadowCam();
+  if(placing&&mouse.in)updateGhost(mouse.x,mouse.y);
   for(const e of ents){
     if(e.dead)continue; const m=e.mesh;
     if(e.k==='u'){e.y=hgt(e.x,e.z)+(e.def.air?2.3:0);m.position.set(e.x,e.y,e.z);m.rotation.y=e.ang;if(e.def.creature)animCreature(e,m,dt);else if(e.def.hero)heroAnim(e,dt);else if(inView(e.x,e.y+.6,e.z,2.2)){animUnit(e,m,dt);if(m.userData.head)m.userData.head.rotation.y=(e.aim!==undefined?e.aim-e.ang:0);if(m.userData.rotor)m.userData.rotor.rotation.y+=dt*25;if(m.userData.prop)m.userData.prop.rotation.z+=dt*40}}else if(m.userData.spin&&inView(e.x,e.y+1,e.z,3))m.userData.spin.rotation.y+=dt*1.2
   }
+  if($('intro').hidden)updWormTrails(dt);
   updAudioDyn(dt);
   {const bl=Math.sin(now/230)>0;MT.lampR.emissiveIntensity=bl?1.4:.1;MT.lampG.emissiveIntensity=bl?.1:1.2;MT.lampA.emissiveIntensity=Math.sin(now/400)>.3?1.2:.2}
   if(MAP==='inferno'){const pulse=.5+.5*Math.sin(now/680); ground.material.emissiveIntensity=.78+.34*pulse; setLavaLights(pulse)}
@@ -2861,32 +2879,42 @@ const MUTG=mat(0x2f8a28,{emissive:0x3dff4a,emissiveIntensity:.85,roughness:.55,s
 const MUTD=mat(0x143016,{emissive:0x0d4a14,emissiveIntensity:.25,roughness:.8,surf:'paint'});
 const MUTE=mat(0xb6ff62,{emissive:0x7dff3a,emissiveIntensity:1.45,roughness:.28});
 const MUTB=mat(0x3aa832,{emissive:0x1fbf38,emissiveIntensity:.7,roughness:.58,surf:'paint'});
+const SPIDB=mat(0x141416,{roughness:.78,metalness:.08,surf:'paint'});
+const SPIDD=mat(0x09090b,{roughness:.9,metalness:.04,surf:'paint'});
+const SPIDL=mat(0x222226,{roughness:.7,metalness:.1,surf:'paint'});
+const SPIDE=mat(0x3a1814,{emissive:0x8a3020,emissiveIntensity:.55,roughness:.4});
+const WORMB=mat(0x8d6b43,{roughness:.94,metalness:.02,surf:'paint'});
+const WORMD=mat(0x5e4630,{roughness:.96,metalness:.02,surf:'paint'});
+const WORMM=mat(0x3a2416,{emissive:0x7a3a14,emissiveIntensity:.5,roughness:.62});
 function buildCreature(type){
   const g=new THREE.Group();
   if(type==='spider'){
-    const abd=SPH(.28,MUTG,0,.28,-.14); abd.scale.set(1.08,.82,1.28); g.add(abd);
-    g.add(SPH(.17,MUTB,0,.26,.16)); g.add(SPH(.08,MUTD,0,.24,.3));
-    for(const x of [-.055,.055])g.add(SPH(.032,MUTE,x,.3,.34));
-    g.add(SPH(.055,MUTE,0,.44,-.16)); g.add(SPH(.04,MUTE,.12,.34,-.22)); g.add(SPH(.04,MUTE,-.12,.34,-.22));
+    const abd=SPH(.16,SPIDB,0,.34,-.12); abd.scale.set(.82,.5,1.15); g.add(abd);
+    const ceph=SPH(.105,SPIDL,0,.32,.08); ceph.scale.set(1,.58,1.02); g.add(ceph);
+    g.add(SPH(.055,SPIDD,0,.3,.18));
+    const mark=SPH(.042,SPIDD,0,.42,-.14); mark.scale.set(1.45,.25,.75); g.add(mark);
+    for(const x of [-.03,.03]) g.add(SPH(.018,SPIDE,x,.34,.21));
+    for(const x of [-.013,.013]) g.add(SPH(.012,SPIDE,x,.355,.225));
     const legs=[];
     for(let i=0;i<8;i++){
       const side=i<4?-1:1, k=i%4, lg=new THREE.Group();
-      lg.position.set(side*.14,.2,.16-k*.12);
-      const thigh=BOX(.045,.045,.26,MUTD,side*.12,.02,.04); thigh.rotation.z=side*.85; thigh.rotation.y=side*(k-1.5)*.28;
-      const shin=BOX(.035,.2,.035,MUTG,side*.26,-.08,.1); shin.rotation.z=side*.25;
-      lg.add(thigh,shin); g.add(lg); legs.push(lg);
+      lg.position.set(side*.08,.32,.12-k*.09);
+      const yaw=(k-1.5)*.42;
+      const coxa=BOX(.022,.022,.12,SPIDD,side*.06,.02,0); coxa.rotation.y=yaw; coxa.rotation.z=side*.35;
+      const femur=BOX(.016,.016,.38,SPIDL,side*.22,.12,.02); femur.rotation.y=yaw; femur.rotation.z=-side*.95;
+      const tibia=BOX(.013,.42,.013,SPIDB,side*.40,-.08,.04); tibia.rotation.y=yaw; tibia.rotation.z=side*.18;
+      lg.add(coxa,femur,tibia); g.add(lg); legs.push(lg);
     }
-    g.userData.legs=legs; g.userData.baseScale=2.7; g.scale.setScalar(2.7);
+    g.userData.legs=legs; g.userData.baseScale=2.55; g.scale.setScalar(2.55);
   }else{
     const segs=[];
     for(let i=0;i<6;i++){
-      const r=.30-i*.022, s=SPH(r,i%2?MUTG:MUTB,0,.28+r*.2,-i*.32);
-      s.scale.set(1.2,.95,1.25); s.userData.by=s.position.y; g.add(s); segs.push(s);
-      g.add(SPH(.045,MUTE,.16,.34,-i*.32));
+      const r=.28-i*.02, s=SPH(r,i%2?WORMB:WORMD,0,.26+r*.18,-i*.3);
+      s.scale.set(1.15,.9,1.22); s.userData.by=s.position.y; g.add(s); segs.push(s);
     }
-    const mouth=mesh(new THREE.TorusGeometry(.18,.05,6,12),MUTD,0,.36,.3); mouth.rotation.x=Math.PI/2; g.add(mouth);
-    for(let i=0;i<6;i++){const a=i*Math.PI/3; g.add(SPH(.034,MUTE,Math.cos(a)*.14,.36,.3+Math.sin(a)*.12))}
-    g.userData.segs=segs; g.userData.baseScale=1.85; g.scale.setScalar(1.85);
+    const mouth=mesh(new THREE.TorusGeometry(.16,.045,6,12),WORMD,0,.34,.28); mouth.rotation.x=Math.PI/2; g.add(mouth);
+    g.add(SPH(.07,WORMM,0,.34,.3));
+    g.userData.segs=segs; g.userData.baseScale=1.75; g.scale.setScalar(1.75);
   }
   return g;
 }
@@ -2904,7 +2932,7 @@ function nestTile(tx,ty){
   return nearestFree(tx,ty,8);
 }
 function setupNests(){
-  clearNests(); if(!creaturesOn)return;
+  clearNests(); if(!creaturesActive())return;
   for(const [tx,ty] of [[31,19],[19,31],[45,33],[33,45]]){
     const t=nestTile(tx,ty); if(!t)continue;
     const x=t2w(t[0]), z=t2w(t[1]), m=nestMesh();
@@ -2926,49 +2954,51 @@ function burstDirt(x,z){
 }
 function mutCount(type){let n=0;for(const e of ents)if(!e.dead&&e.def&&e.def.creature&&(!type||e.type===type))n++;return n}
 function nearestPrey(u,r){
-  let best=null,bs=-1e9;
+  let best=null,bd=r;
   for(const o of ents){
     if(o.dead||o.burrowed||o.team===u.team||o.team===MUT_TEAM)continue;
     if(o.def.air)continue;
-    const d=edgeDist(u,o); if(d>r)continue;
-    let score=-d;
-    if(u.type==='spider'&&o.def.armor==='inf')score+=4.5;
-    if(u.type==='worm'&&(o.k==='b'||(o.def.armor||'veh')!=='inf'))score+=5.5;
-    if(score>bs){bs=score;best=o}
+    const d=edgeDist(u,o); if(d<bd){bd=d;best=o}
   }
   return best;
 }
-function pickWormSpot(){
-  const prey=ents.filter(e=>!e.dead&&e.team<2&&(e.k==='b'||e.k==='u'));
-  const t=prey.length?prey[Math.floor(Math.random()*prey.length)]:null;
-  const x=t?t.x+(Math.random()-.5)*7:(Math.random()-.5)*18;
-  const z=t?t.z+(Math.random()-.5)*7:(Math.random()-.5)*18;
-  const f=nearestFree(clamp(w2t(x),1,N-2),clamp(w2t(z),1,N-2),8);
-  return f?{x:t2w(f[0]),z:t2w(f[1])}:{x:0,z:0};
+function wanderPoint(u,d0,d1){
+  const a=Math.random()*Math.PI*2, d=d0+Math.random()*(d1-d0);
+  const x=u.x+Math.cos(a)*d, z=u.z+Math.sin(a)*d;
+  const f=nearestFree(clamp(w2t(x),1,N-2),clamp(w2t(z),1,N-2),6);
+  return f?{x:t2w(f[0]),z:t2w(f[1])}:{x:clamp(u.x,-N/2+2,N/2-2),z:clamp(u.z,-N/2+2,N/2-2)};
+}
+function randGround(){
+  for(let k=0;k<50;k++){
+    const x=3+Math.floor(Math.random()*(N-6)), y=3+Math.floor(Math.random()*(N-6));
+    if(!blocked(x,y)&&!isWater(x,y))return {x:t2w(x),z:t2w(y)};
+  }
+  return {x:0,z:0};
 }
 function spawnSpiderAt(x,z){return addUnit('spider',MUT_TEAM,x,z)}
-function spawnWormAt(x,z){const e=addUnit('worm',MUT_TEAM,x,z); burstDirt(x,z); return e}
+function spawnWormAt(x,z){const e=addUnit('worm',MUT_TEAM,x,z); burstDirt(x,z); dropScar(x,z,e.ang); return e}
 function spawnSpider(){
   if(!nests.length)return null;
   const n=nests[Math.floor(Math.random()*nests.length)];
   const f=nearestFree(n.tx,n.ty,5)||[n.tx,n.ty];
   return spawnSpiderAt(t2w(f[0])+(Math.random()-.5)*.4,t2w(f[1])+(Math.random()-.5)*.4);
 }
-function spawnWorm(){const s=pickWormSpot(); return spawnWormAt(s.x,s.z)}
+function spawnWorm(){const s=randGround(); return spawnWormAt(s.x,s.z)}
 function updateCreature(u,dt){
-  const d=u.def; u.cd=Math.max(0,u.cd-dt); u.repath-=dt; u.scan-=dt; u.hit=Math.max(0,u.hit-dt);
+  const d=u.def; u.cd=Math.max(0,u.cd-dt); u.scan-=dt; u.hit=Math.max(0,u.hit-dt);
   if(u.type==='worm'){
-    if(u.mutSt==='emerge'){u.emT=(u.emT||0)+dt; if(u.emT>=1.1){u.mutSt='hunt';u.huntT=7+Math.random()*5} return}
+    if(u.mutSt==='emerge'){u.emT=(u.emT||0)+dt; if(u.emT>=1.1){u.mutSt='strike';u.huntT=3.4+Math.random()*1.4} return}
     if(u.mutSt==='submerge'){
       u.emT=(u.emT||0)-dt;
-      if(u.emT<=0){u.burrowed=true;u.mutSt='under';u.underT=2+Math.random()*2.2;burstDirt(u.x,u.z);u.dest=pickWormSpot()}
+      if(u.emT<=0){u.burrowed=true;u.mutSt='under';u.dest=wanderPoint(u,7,15);burstDirt(u.x,u.z);u.mesh.visible=false}
       return;
     }
     if(u.mutSt==='under'||u.burrowed){
-      u.underT=(u.underT||0)-dt;
-      if(u.dest){const dx=u.dest.x-u.x,dz=u.dest.z-u.z,dd=Math.hypot(dx,dz),sp=d.speed*1.8*dt; if(dd>sp){u.x+=dx/dd*sp;u.z+=dz/dd*sp;u.ang=Math.atan2(dx,dz)}else{u.x=u.dest.x;u.z=u.dest.z}}
-      if(u.underT<=0){
-        const f=nearestFree(clamp(w2t(u.x),1,N-2),clamp(w2t(u.z),1,N-2),10);
+      if(!u.dest||Math.hypot(u.dest.x-u.x,u.dest.z-u.z)<.45)u.dest=wanderPoint(u,7,16);
+      const dx=u.dest.x-u.x,dz=u.dest.z-u.z,dd=Math.hypot(dx,dz),sp=d.speed*1.65*dt;
+      if(dd>sp){u.x+=dx/dd*sp;u.z+=dz/dd*sp;u.ang=Math.atan2(dx,dz)}else{u.x=u.dest.x;u.z=u.dest.z}
+      if(nearestPrey(u,3.3)){
+        const f=nearestFree(clamp(w2t(u.x),1,N-2),clamp(w2t(u.z),1,N-2),8);
         if(f){u.x=t2w(f[0]);u.z=t2w(f[1])}
         u.burrowed=false;u.mutSt='emerge';u.emT=0;burstDirt(u.x,u.z);
       }
@@ -2977,19 +3007,21 @@ function updateCreature(u,dt){
     u.huntT=(u.huntT||0)-dt;
     if(u.huntT<=0){u.mutSt='submerge';u.emT=1;return}
   }
-  if(u.scan<=0||!u.eng||u.eng.dead||u.eng.burrowed){u.scan=.28;u.eng=nearestPrey(u,u.type==='worm'?12:9)}
+  if(u.scan<=0||!u.eng||u.eng.dead||u.eng.burrowed){u.scan=.22;u.eng=nearestPrey(u,d.range+.25)}
   const eng=u.eng&&!u.eng.dead&&!u.eng.burrowed?u.eng:null;
-  if(eng){
-    const ed=edgeDist(u,eng);
-    if(ed<=d.range){
-      u.ang=turnTo(u.ang,Math.atan2(eng.x-u.x,eng.z-u.z),dt*10);
-      if(u.cd<=0)fire(u,eng);
-    }else if(u.repath<=0){pathToEnt(u,eng);u.repath=.65}
-  }else if(!u.path.length){
-    const prey=nearestPrey(u,42);
-    if(prey&&u.repath<=0){pathToEnt(u,prey);u.repath=1.15}
+  if(eng&&edgeDist(u,eng)<=d.range){
+    u.ang=turnTo(u.ang,Math.atan2(eng.x-u.x,eng.z-u.z),dt*10);
+    if(u.cd<=0)fire(u,eng);
+    u.path=[];
+    return;
   }
-  if(!eng||edgeDist(u,eng)>d.range)stepMove(u,dt);
+  u.wanderT=(u.wanderT||0)-dt;
+  if(u.wanderT<=0||!u.path.length){
+    u.wanderT=2.4+Math.random()*3.4;
+    const p=wanderPoint(u,4.5,12);
+    pathTo(u,p.x,p.z);
+  }
+  stepMove(u,dt);
 }
 function animCreature(e,m,dt){
   if(e.burrowed){m.visible=false;return}
@@ -3007,7 +3039,7 @@ function animCreature(e,m,dt){
   if(legs){
     const mv=Math.hypot(e.x-(e.px===undefined?e.x:e.px),e.z-(e.pz===undefined?e.z:e.pz)); e.px=e.x; e.pz=e.z;
     e.ph=(e.ph||0)+mv*10; const sw=mv>.0008?1:.15;
-    legs.forEach((lg,i)=>{lg.rotation.x=Math.sin(e.ph+i*.9)*.5*sw; lg.rotation.z=Math.cos(e.ph+i*.7)*.12*sw});
+    legs.forEach((lg,i)=>{lg.rotation.x=Math.sin(e.ph+i*.9)*.28*sw; lg.rotation.z=Math.cos(e.ph+i*.7)*.08*sw});
   }
   const segs=m.userData.segs;
   if(segs){
@@ -3015,8 +3047,73 @@ function animCreature(e,m,dt){
     segs.forEach((s,i)=>{s.position.y=(s.userData.by||.3)+Math.sin(e.ph+i*.75)*.055; s.position.x=Math.sin(e.ph+i*.6)*.045});
   }
 }
+const wormTrail={ripples:new Map(), scars:[]};
+const crackTex=(()=>{
+  const c=document.createElement('canvas'); c.width=c.height=64; const g=c.getContext('2d');
+  g.clearRect(0,0,64,64);
+  g.strokeStyle='rgba(62,42,24,.9)'; g.lineWidth=2; g.lineCap='round';
+  g.beginPath(); g.moveTo(8,30); g.lineTo(22,26); g.lineTo(34,36); g.lineTo(52,28); g.stroke();
+  g.beginPath(); g.moveTo(18,14); g.lineTo(28,32); g.lineTo(24,50); g.stroke();
+  g.beginPath(); g.moveTo(40,12); g.lineTo(36,34); g.lineTo(48,52); g.stroke();
+  g.fillStyle='rgba(92,64,36,.55)';
+  for(let i=0;i<18;i++){g.beginPath(); g.arc(10+Math.random()*44,10+Math.random()*44,1.2+Math.random()*2.2,0,6.28); g.fill()}
+  const t=new THREE.CanvasTexture(c); t.magFilter=THREE.LinearFilter; return t;
+})();
+const rippleTex=(()=>{
+  const c=document.createElement('canvas'); c.width=c.height=64; const g=c.getContext('2d');
+  const grd=g.createRadialGradient(32,32,4,32,32,30);
+  grd.addColorStop(0,'rgba(168,124,72,.55)'); grd.addColorStop(.4,'rgba(120,84,46,.7)'); grd.addColorStop(.7,'rgba(62,42,24,.45)'); grd.addColorStop(1,'rgba(40,28,16,0)');
+  g.fillStyle=grd; g.fillRect(0,0,64,64);
+  g.strokeStyle='rgba(36,24,14,.9)'; g.lineWidth=3;
+  g.beginPath(); g.ellipse(32,32,20,13,.4,0,6.28); g.stroke();
+  g.beginPath(); g.moveTo(14,28); g.lineTo(30,34); g.lineTo(48,26); g.stroke();
+  return new THREE.CanvasTexture(c);
+})();
+function wormSeen(e){
+  const i=idx(clamp(w2t(e.x),0,N-1),clamp(w2t(e.z),0,N-1));
+  return vis[i]===2;
+}
+function makeRipple(){
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(3.2,2.1), new THREE.MeshBasicMaterial({map:rippleTex,transparent:true,depthWrite:false,opacity:.95}));
+  m.rotation.x=-Math.PI/2; m.renderOrder=2; scene.add(m); return m;
+}
+function dropScar(x,z,ang){
+  if(wormTrail.scars.length>=36){const old=wormTrail.scars.shift(); scene.remove(old.m)}
+  const mat=new THREE.MeshBasicMaterial({map:crackTex,transparent:true,depthWrite:false,opacity:.72,polygonOffset:true,polygonOffsetFactor:-2});
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(2.2,1.5), mat);
+  m.rotation.x=-Math.PI/2; m.rotation.z=ang||0; m.position.set(x,hgt(x,z)+.045,z); m.renderOrder=2; scene.add(m);
+  wormTrail.scars.push({m,t:0,dur:5.2});
+}
+function updWormTrails(dt){
+  const live=new Set();
+  for(const e of ents){
+    if(e.dead||e.type!=='worm'||!e.burrowed)continue;
+    live.add(e.id);
+    let r=wormTrail.ripples.get(e.id);
+    if(!r){r=makeRipple(); wormTrail.ripples.set(e.id,r)}
+    const seen=wormSeen(e);
+    r.visible=seen;
+    r.position.set(e.x,hgt(e.x,e.z)+.07,e.z);
+    r.rotation.z=e.ang||0;
+    const pulse=1.05+Math.sin(performance.now()/160)*.1;
+    r.scale.set(pulse,pulse,1);
+    if(seen){
+      e.scarT=(e.scarT||0)-dt;
+      if(e.scarT<=0){e.scarT=.26; dropScar(e.x,e.z,e.ang)}
+    }
+  }
+  for(const [id,r] of wormTrail.ripples){
+    if(live.has(id))continue;
+    scene.remove(r); wormTrail.ripples.delete(id);
+  }
+  for(const s of wormTrail.scars){
+    s.t+=dt; s.m.material.opacity=Math.max(0,.72*(1-s.t/s.dur));
+    if(s.t>=s.dur){scene.remove(s.m); s.m.material.dispose(); s.dead=true}
+  }
+  wormTrail.scars=wormTrail.scars.filter(s=>!s.dead);
+}
 function updMutants(dt){
-  if(!creaturesOn||over)return;
+  if(!creaturesActive()||over)return;
   if(time<MUT_GRACE)return;
   if(!mutAnnounced){mutAnnounced=true;toast('Criaturas radioativas despertaram');sfx('alert')}
   mutSpawnT-=dt; if(mutSpawnT>0)return;
@@ -3029,7 +3126,7 @@ function updMutants(dt){
   if(time>=360&&mutWave%2===0&&mutCount('worm')<wcap&&mutCount()<cap)spawnWorm();
 }
 function aiDefendMutants(){
-  if(!creaturesOn)return;
+  if(!creaturesActive())return;
   let threat=null,bd=18;
   const hq=ents.find(e=>!e.dead&&e.team===1&&e.type==='hq');
   if(hq)for(const e of ents){if(e.dead||e.team!==MUT_TEAM||e.burrowed)continue;const d=dist(e,hq);if(d<bd){bd=d;threat=e}}
@@ -3067,7 +3164,12 @@ resize(); window.addEventListener('resize',resize); new ResizeObserver(resize).o
 window.addEventListener('orientationchange',()=>setTimeout(resize,120));
 if(window.visualViewport){visualViewport.addEventListener('resize',resize);visualViewport.addEventListener('scroll',resize)}
 document.querySelectorAll('#diff button').forEach(b=>b.addEventListener('click',()=>{diff=DIFF[b.dataset.d];document.querySelectorAll('#diff button').forEach(x=>x.classList.toggle('on',x===b))}));
-document.querySelectorAll('#mutants button').forEach(b=>b.addEventListener('click',()=>{creaturesOn=b.dataset.c==='1';document.querySelectorAll('#mutants button').forEach(x=>x.classList.toggle('on',x===b));sfx('click')}));
+document.querySelectorAll('#mutants button').forEach(b=>b.addEventListener('click',()=>{if(!campaignOn)return; creaturesOn=b.dataset.c==='1';syncCreatureUi();sfx('click')}));
+(function bootCampaign(){
+  const q=new URLSearchParams(location.search);
+  if(q.get('campanha')==='1'){campaignOn=true; creaturesOn=q.get('criaturas')!=='0'}
+  syncCreatureUi();
+})();
 let FAC=0;
 // modelos externos (Tripo ou outro): substituem o desenho padrão do objeto
 const models={};
@@ -3103,6 +3205,7 @@ function applyFaction(){ // no solo o jogador é o time 0; no multiplayer cada u
 document.querySelectorAll('.fac').forEach(b=>b.addEventListener('click',()=>{FAC=+b.dataset.f;document.querySelectorAll('.fac').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-checked',x===b)})}));
 function beginMatch(){
   time=0; constructs=[null,null]; mutSpawnT=0; mutAnnounced=false; mutWave=0;
+  if(!campaignOn)creaturesOn=false;
   applyFaction();buildMap();setup();
   if(!NET.on){cash[1]=diff.cash;ai.size=diff.size;FACN[0]=FAC;FACN[1]=FAC?0:1}
   else{cash[0]=2500;cash[1]=2500}
@@ -3131,7 +3234,40 @@ const ICE={iceServers:[
 const MQTT_URLS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
 const ROOM_TOPIC='commandoom/v1/rooms/';
 const LOBBY={client:null, rooms:new Map(), pubT:null, urlI:0};
-function netSend(m){if(NET.conn&&NET.conn.open){try{NET.conn.send(m)}catch(e){}}}
+function netSend(m){if(!NET.conn||!NET.conn.open)return false; try{NET.conn.send(m);return true}catch(e){NET.needFull=true;return false}}
+function setStall(on,msg){const el=$('netStall'); if(!el)return; el.hidden=!on; if(msg)el.textContent=msg; NET.stall=!!on}
+function requestResync(){
+  const now=performance.now();
+  if(NET.resyncAt&&now-NET.resyncAt<1200)return;
+  NET.resyncAt=now;
+  setStall(true,'Reconectando… pedindo o estado da partida.');
+  netSend({k:'resync'});
+}
+function watchGuestLink(){
+  if(!NET.started||over||NET.role!=='guest')return;
+  const now=performance.now();
+  if(NET.lastSnapAt&&now-NET.lastSnapAt>2200)requestResync();
+  if(NET.lastSnapAt&&now-NET.lastSnapAt>14000){setStall(true,'Sem resposta do anfitrião.'); netDrop('A partida parou de receber o estado do anfitrião.'); return}
+  if(NET.lastSnapAt&&now-NET.lastSnapAt<1600&&NET.stall)setStall(false);
+  if(now-(NET.ackAt||0)>1000){NET.ackAt=now; netSend({k:'ack',seq:NET.lastSeq||0})}
+}
+function drainGuestSnaps(){
+  const q=NET.snapQ; if(!q||!q.length)return;
+  NET.snapQ=[];
+  try{
+    for(const s of q)applyOreSnap(s);
+    const last=q[q.length-1];
+    if(last.seq&&NET.lastSeq&&last.seq>NET.lastSeq+q.length+2)requestResync();
+    applySnap(last,{skipOre:true});
+    NET.lastSeq=last.seq||NET.lastSeq;
+    NET.lastSnapAt=performance.now();
+    if(NET.stall)setStall(false);
+  }catch(err){
+    console.error(err);
+    NET.needFull=true;
+    requestResync();
+  }
+}
 function makeCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=A[Math.floor(Math.random()*A.length)];return s}
 function normCode(v){return String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'')}
 function roomLink(code){const u=new URL(location.href);u.searchParams.set('sala',code);u.hash='';return u.toString()}
@@ -3169,7 +3305,7 @@ function bindConn(conn){
     if(opened || NET.conn!==conn) return;
     opened=true;
     if(NET.role==='host'){
-      netSend({k:'hello', map:MAP, fac:FAC, code:NET.code, creatures:creaturesOn?1:0});
+      netSend({k:'hello', map:MAP, fac:FAC, code:NET.code, creatures:creaturesActive()?1:0, campaign:campaignOn?1:0});
       setMpStatus('mpStatus','Oponente conectado. Combinando a partida…');
     }else{
       sendJoin();
@@ -3326,14 +3462,20 @@ function startNetMatch(map,fac0,fac1){
   document.querySelectorAll('.fac').forEach(x=>{const on=+x.dataset.f===FAC;x.classList.toggle('on',on);x.setAttribute('aria-checked',on)});
   document.querySelectorAll('.map').forEach(x=>{const on=x.dataset.m===MAP;x.classList.toggle('on',on);x.setAttribute('aria-checked',on)});
   beginMatch();
-  if(NET.role==='host'){netSend({k:'start',map,fac0,fac1,creatures:creaturesOn?1:0});NET.lastSnap=0;hostBroadcast(1)}
-  else if(NET.pendingSnap)applySnap(NET.pendingSnap);
+  if(NET.role==='host'){netSend({k:'start',map,fac0,fac1,creatures:creaturesActive()?1:0,campaign:campaignOn?1:0});NET.lastSnap=0;NET.needFull=true;hostBroadcast(1)}
+  else{NET.lastSnapAt=performance.now(); if(NET.pendingSnap){try{applySnap(NET.pendingSnap)}catch(err){console.error(err); requestResync()}}}
 }
 function onNet(m){
+  try{ onNetMsg(m); }
+  catch(err){ console.error(err); if(NET.role==='guest'&&NET.started) requestResync(); }
+}
+function onNetMsg(m){
   if(!m||!m.k)return;
   if(m.k==='hello'&&NET.role==='guest'){
     NET.hostFac=m.fac; MAP=m.map||MAP;
-    if(m.creatures!==undefined){creaturesOn=!!m.creatures;document.querySelectorAll('#mutants button').forEach(x=>x.classList.toggle('on',(x.dataset.c==='1')===creaturesOn))}
+    if(m.campaign!==undefined)campaignOn=!!m.campaign;
+    if(m.creatures!==undefined)creaturesOn=!!m.creatures&&campaignOn;
+    syncCreatureUi();
     sendJoin();
     setMpStatus('mpJoinStatus','Sala encontrada. Aguardando o início…');
     return;
@@ -3344,9 +3486,17 @@ function onNet(m){
     startNetMatch(MAP,FAC,NET.guestFac);
     return;
   }
-  if(m.k==='start'&&NET.role==='guest'){if(m.creatures!==undefined)creaturesOn=!!m.creatures;startNetMatch(m.map,m.fac0,m.fac1);return}
+  if(m.k==='start'&&NET.role==='guest'){if(m.campaign!==undefined)campaignOn=!!m.campaign; if(m.creatures!==undefined)creaturesOn=!!m.creatures&&campaignOn; syncCreatureUi(); startNetMatch(m.map,m.fac0,m.fac1);return}
   if(m.k==='cmd'&&NET.role==='host'){applyHostCmd(1,m.p);return}
-  if(m.k==='snap'&&NET.role==='guest'){NET.pendingSnap=m; if(NET.started)applySnap(m); return}
+  if(m.k==='snap'&&NET.role==='guest'){
+    NET.pendingSnap=m;
+    if(!NET.started||NET.dropSnaps)return;
+    NET.snapQ.push(m);
+    if(NET.snapQ.length>8){NET.snapQ=NET.snapQ.slice(-1); requestResync()}
+    return;
+  }
+  if(m.k==='ack'&&NET.role==='host'){NET.guestAckAt=performance.now(); NET.guestSeq=m.seq||0; return}
+  if(m.k==='resync'&&NET.role==='host'){NET.needFull=true; NET.lastSnap=0; hostBroadcast(1); return}
   if(m.k==='bye'){netDrop('O oponente saiu da partida.')}
 }
 function packEnt(e){
@@ -3360,25 +3510,32 @@ function packEnt(e){
 }
 function hostBroadcast(dt){
   const now=performance.now();
-  if(NET.lastSnap&&now-NET.lastSnap<120)return;
-  const full=!NET.lastSnap||!NET.lastOre||NET.lastOre.length!==N*N;
-  NET.lastSnap=now;
-  let orePayload;
+  if(NET.guestAckAt&&now-NET.guestAckAt>3500)NET.needFull=true;
+  const dc=NET.conn&&NET.conn.dataChannel;
+  if(dc&&dc.bufferedAmount>32768){NET.needFull=true; return}
+  if(NET.lastSnap&&now-NET.lastSnap<120&&!NET.needFull)return;
+  const full=NET.needFull||!NET.lastSnap||!NET.lastOre||NET.lastOre.length!==N*N||now-(NET.fullOreAt||0)>2500;
+  let nextOre, orePayload;
   if(full){
-    NET.lastOre=Int16Array.from(ore,v=>Math.round(v));
-    orePayload={ore:Array.from(NET.lastOre)};
+    nextOre=Int16Array.from(ore,v=>Math.round(v));
+    orePayload={ore:Array.from(nextOre)};
   }else{
+    nextOre=Int16Array.from(NET.lastOre);
     const d=[];
-    for(let i=0;i<N*N;i++){const v=Math.round(ore[i]);if(v!==NET.lastOre[i]){NET.lastOre[i]=v;d.push(i,v)}}
+    for(let i=0;i<N*N;i++){const v=Math.round(ore[i]);if(v!==nextOre[i]){nextOre[i]=v;d.push(i,v)}}
     orePayload=d.length?{oreD:d}:{};
   }
-  const shots=NET.shots||[]; NET.shots=[];
-  netSend({k:'snap',time,cash:[cash[0],cash[1]],cons:constructs.map(c=>c?{type:c.type,t:c.t,done:!!c.done}:null),
+  const shots=NET.shots||[];
+  const seq=(NET.seq||0)+1;
+  const ok=netSend({k:'snap',seq,time,cash:[cash[0],cash[1]],cons:constructs.map(c=>c?{type:c.type,t:c.t,done:!!c.done}:null),
     ...(shots.length?{sh:shots}:{}),
     ...orePayload,ents:ents.filter(e=>!e.dead).map(packEnt),
     nades:heroNades.map(n=>({x:Math.round(n.x*100)/100,z:Math.round(n.z*100)/100,y:Math.round(n.y*100)/100})),
     crates:crates.filter(c=>!c.got).map(c=>({x:c.x,z:c.z,i:c.i})),
     storm:storm.on?1:0,sw:sws.map(s=>({t:s.t,ready:!!s.ready})),over:over?1:0});
+  if(!ok){NET.needFull=true; return}
+  NET.shots=[]; NET.lastOre=nextOre; NET.lastSnap=now; NET.seq=seq;
+  if(full){NET.needFull=false; NET.fullOreAt=now}
 }
 function spawnSnapEnt(d){
   let e;
@@ -3391,25 +3548,30 @@ function spawnSnapEnt(d){
   nextId=Math.max(nextId,d.id+1);
   return e;
 }
-function applySnap(s){
-  if(!NET.started)return;
-  time=s.time; cash[0]=s.cash[0]; cash[1]=s.cash[1];
-  constructs[0]=s.cons[0]; constructs[1]=s.cons[1];
+function applyOreSnap(s){
+  let dirty=false;
   const setOre=(i,v)=>{
     const prev=ore[i]; if(prev===v)return; ore[i]=v;
-    if(v<=0){if(oreMesh[i]){clearOreInst(i);paint(i%N,(i/N)|0);flushTerrain();fcx.drawImage(tc,0,0);tex.needsUpdate=true}}
+    if(v<=0){if(oreMesh[i]){clearOreInst(i);paint(i%N,(i/N)|0);dirty=true}}
     else if(!oreMesh[i]&&prev<=0)addOreMesh(i);
     else if(oreMesh[i])setOreScale(i,.45+.55*v/400);
   };
   if(s.ore){for(let i=0;i<N*N;i++)setOre(i,s.ore[i]||0)}
   else if(s.oreD){for(let j=0;j<s.oreD.length;j+=2)setOre(s.oreD[j],s.oreD[j+1])}
+  if(dirty){flushTerrain();fcx.drawImage(tc,0,0);tex.needsUpdate=true}
+}
+function applySnap(s,opt){
+  if(!NET.started||!s||!s.ents)return;
+  time=s.time; cash[0]=s.cash[0]; cash[1]=s.cash[1];
+  constructs[0]=s.cons[0]; constructs[1]=s.cons[1];
+  if(!opt||!opt.skipOre)applyOreSnap(s);
   const byId=new Map(ents.map(x=>[x.id,x]));
   const seen=new Set();
   for(const d of s.ents){
     seen.add(d.id);
     let e=byId.get(d.id);
     if(e&&(e.type!==d.type||e.team!==d.team||e.k!==d.k)){scene.remove(e.mesh);if(e.k==='b'){for(let y=e.ty;y<e.ty+e.h;y++)for(let x=e.tx;x<e.tx+e.w;x++)occ[idx(x,y)]=null}e.dead=true;e=null}
-    if(!e)e=spawnSnapEnt(d);
+    if(!e){try{e=spawnSnapEnt(d)}catch(err){console.error(err); continue}}
     e.hp=d.hp; e.max=d.max; e.ang=d.ang; e.rank=d.rank||0; e.kills=d.kills||0; e.age=d.age;
     e.nx=d.x; e.nz=d.z;
     if(e.k==='u'&&e.nx!==undefined&&Math.hypot(e.x-e.nx,e.z-e.nz)>4){e.x=e.nx;e.z=e.nz}
@@ -3424,17 +3586,20 @@ function applySnap(s){
     }
     e.dead=false;
   }
+  let boomLeft=4;
   for(const e of ents){
     if(seen.has(e.id)||e.dead)continue;
     e.dead=true; scene.remove(e.mesh);
     if(e.k==='b'){for(let y=e.ty;y<e.ty+e.h;y++)for(let x=e.tx;x<e.tx+e.w;x++)if(occ[idx(x,y)]===e)occ[idx(x,y)]=null}
+    if(boomLeft<=0)continue;
+    boomLeft--;
     sfx(e.k==='b'?'boom':e.def.armor==='inf'?'step':'pop',e.x,e.z);
-    if(e.k==='b'){boom(e.x,e.z,e.rad*1.7);for(let i=1;i<7;i++)boom(e.x+(Math.random()-.5)*e.w*.9,e.z+(Math.random()-.5)*e.h*.9,e.rad*(.6+Math.random()*.6),0xffa040,.5,i*.13,.3+Math.random()*.7)}
+    if(e.k==='b'){boom(e.x,e.z,e.rad*1.7);for(let i=1;i<4;i++)boom(e.x+(Math.random()-.5)*e.w*.9,e.z+(Math.random()-.5)*e.h*.9,e.rad*(.6+Math.random()*.6),0xffa040,.5,i*.13,.3+Math.random()*.7)}
     else if(e.def.creature)boom(e.x,e.z,e.type==='worm'?1.5:.85,0x7dff4a,.45);
     else if(e.def.armor==='inf')boom(e.x,e.z,.45);else{const h=e.def.air?2.6:.4;boom(e.x,e.z,1.35,0xffa040,.5,0,h);boom(e.x+.3,e.z-.2,.8,0xffa040,.5,.14,h)}
   }
   ents=ents.filter(e=>!e.dead);
-  if(s.sh){const live=new Map(ents.map(e=>[e.id,e]));for(const [sid,tid] of s.sh){const a=live.get(sid),t=live.get(tid);if(a&&t&&!a.dead&&!t.dead){fire(a,t);const p=projs[projs.length-1];p.visual=true;p.dmg=0;a.aim=Math.atan2(t.x-a.x,t.z-a.z);if(a.def&&a.def.hero)a.an='fire'}}}
+  if(s.sh){const live=new Map(ents.map(e=>[e.id,e])); let shots=0; for(const [sid,tid] of s.sh){if(shots++>28)break; const a=live.get(sid),t=live.get(tid);if(a&&t&&!a.dead&&!t.dead){fire(a,t);const p=projs[projs.length-1]; if(p){p.visual=true;p.dmg=0} a.aim=Math.atan2(t.x-a.x,t.z-a.z);if(a.def&&a.def.hero)a.an='fire'}}}
   sel=sel.map(x=>ents.find(e=>e.id===x.id)).filter(Boolean);
   if(s.sw){sws[0].t=s.sw[0].t;sws[0].ready=s.sw[0].ready;sws[1].t=s.sw[1].t;sws[1].ready=s.sw[1].ready;sw=sws[ME]}
   storm.on=!!s.storm; $('storm').style.opacity=storm.on?1:0;
@@ -3444,7 +3609,14 @@ function applySnap(s){
     crates=crates.filter(c=>!c.got);
     for(const c of s.crates){if(crates.some(x=>x.i===c.i))continue;const m=BOX(.5,.5,.5,crateMat,0,0,0);m.position.set(c.x,hgt(c.x,c.z)+.05,c.z);scene.add(m);crates.push({x:c.x,z:c.z,i:c.i,m})}
   }
-  if(s.nades){for(const n of heroNades)scene.remove(n.m); heroNades.length=0; for(const n of s.nades){const m=new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),new THREE.MeshStandardMaterial({color:0x3a4030})); m.position.set(n.x,n.y,n.z); scene.add(m); heroNades.push({m,x:n.x,y:n.y,z:n.z,x0:n.x,y0:n.y,z0:n.z,tx:n.x,tz:n.z,t:0,dur:9})}}
+  if(s.nades){
+    while(heroNades.length>s.nades.length){const n=heroNades.pop(); if(n&&n.m)scene.remove(n.m)}
+    for(let i=0;i<s.nades.length;i++){
+      const p=s.nades[i]; let n=heroNades[i];
+      if(!n){const m=new THREE.Mesh(NADE_GEO,NADE_MAT); scene.add(m); n={m}; heroNades[i]=n}
+      n.x=p.x; n.y=p.y; n.z=p.z; n.m.position.set(p.x,p.y,p.z);
+    }
+  }
   if(s.over&&!over){
     const myHq=ents.some(e=>!e.dead&&e.type==='hq'&&e.team===ME);
     endGame(myHq);
@@ -3468,8 +3640,13 @@ window.CD={
   fac(f){FAC=f;document.querySelectorAll('.fac').forEach(x=>{const on=+x.dataset.f===FAC;x.classList.toggle('on',on)})},
   setTime(t){time=t},
   look(x,z){target.set(x,0,z)},
-  creatures(on){if(on!==undefined){creaturesOn=!!on;document.querySelectorAll('#mutants button').forEach(x=>x.classList.toggle('on',(x.dataset.c==='1')===creaturesOn))}return creaturesOn},
+  campaign(on){if(on!==undefined){campaignOn=!!on; if(campaignOn&&!creaturesOn)creaturesOn=true; if(!campaignOn)creaturesOn=false; syncCreatureUi(); if($('intro')&&$('intro').hidden)setupNests()} return campaignOn},
+  creatures(on){if(on!==undefined){if(!campaignOn&&on)campaignOn=true; creaturesOn=!!on&&campaignOn; syncCreatureUi(); if($('intro')&&$('intro').hidden)setupNests()} return creaturesActive()},
   spawnMutant(type,x,z){if(NET.on&&NET.role==='guest')return null;const e=type==='worm'?spawnWormAt(x??0,z??0):spawnSpiderAt(x??0,z??0);return e?e.id:null},
+  sim(seconds){const steps=Math.max(1,Math.round((seconds||0)/0.05)); for(let i=0;i<steps;i++){if(NET.on&&NET.role==='guest')guestFrame(0.05); else tick(0.05)} return time},
+  dropSnaps(v){NET.dropSnaps=!!v; if(!v)requestResync(); return NET.dropSnaps},
+  netInfo(){const dc=NET.conn&&NET.conn.dataChannel; return {role:NET.role,seq:NET.seq,lastSeq:NET.lastSeq,stall:!!NET.stall,drop:!!NET.dropSnaps,age:NET.lastSnapAt?Math.round(performance.now()-NET.lastSnapAt):null,queued:(NET.snapQ||[]).length,open:!!(NET.conn&&NET.conn.open),buf:dc?dc.bufferedAmount:0,needFull:!!NET.needFull}},
+  placeGhost(type,px,py){startPlacing(type); mouse.x=px; mouse.y=py; mouse.in=true; applyCam(); updateGhost(px,py); if(!ghost||!placing)return null; const s=toScreen(ghost.position.x,ghost.position.y+.2,ghost.position.z); return {tx:placing.tx,ty:placing.ty,sx:s.x,sy:s.y,dx:s.x-px,dy:s.y-py}},
   mutants(){return ents.filter(e=>!e.dead&&e.def&&e.def.creature).map(e=>({id:e.id,type:e.type,x:+e.x.toFixed(2),z:+e.z.toFixed(2),hp:Math.round(e.hp),bur:!!e.burrowed,st:e.mutSt,em:+(e.emT||0).toFixed(2),team:e.team}))},
   zoom(h){camH=clamp(h,12,40);applyCam()},
   selectId(id){const e=byId(id); if(e) setSel([e]); return !!e},
