@@ -3521,6 +3521,53 @@ function buildGreyTank(){
   addContact(g,1.7,1.7);
   return g;
 }
+const SAUCERHULL=mat(0x8d949a,{metalness:.72,roughness:.38,surf:'metal'});
+const SAUCERDK=mat(0x3c444a,{metalness:.64,roughness:.46,surf:'metal'});
+const SAUCERDM=mat(0x243038,{metalness:.35,roughness:.22,emissive:0x12343c,emissiveIntensity:.35,surf:'paint'});
+const SAUCERLT=mat(0x9ef6ff,{emissive:0x5ee7ff,emissiveIntensity:1.15,roughness:.28,metalness:.1});
+const CRATERR=mat(0x3a2a24,{surf:'rock',roughness:.96,metalness:.04});
+const LAVAGLOW=mat(0xff6a22,{emissive:0xff4a10,emissiveIntensity:1.05,roughness:.45,metalness:.05,surf:'rock'});
+function buildSaucer(){
+  const g=new THREE.Group();
+  const crater=mesh(new THREE.CylinderGeometry(5.4,6.1,.55,18),CRATERR,0,-.18,0);
+  crater.receiveShadow=true; g.add(crater);
+  const lip=mesh(new THREE.TorusGeometry(5.15,.28,6,22),CRATERR,0,.12,0); lip.rotation.x=Math.PI/2; g.add(lip);
+  const lava=mesh(new THREE.TorusGeometry(4.55,.16,6,22),LAVAGLOW,0,.02,0); lava.rotation.x=Math.PI/2; lava.castShadow=false; g.add(lava);
+  const pool=mesh(new THREE.CircleGeometry(2.3,16),LAVAGLOW,0,-.02,.15); pool.rotation.x=-Math.PI/2; pool.castShadow=false; g.add(pool);
+  for(let i=0;i<7;i++){
+    const a=i*0.9+.3, len=1.4+(i%3)*.45;
+    const crack=BOX(.08,.04,len,LAVAGLOW,Math.cos(a)*3.3,.08,Math.sin(a)*3.3);
+    crack.rotation.y=-a; crack.castShadow=false; g.add(crack);
+  }
+  const ship=new THREE.Group();
+  ship.position.set(.45,.18,-.15);
+  ship.rotation.z=.48; ship.rotation.x=-.32; ship.rotation.y=.35;
+  const belly=mesh(new THREE.CylinderGeometry(3.5,4.15,.38,22),SAUCERDK,0,0,0); ship.add(belly);
+  const disc=mesh(new THREE.CylinderGeometry(4.25,3.7,.32,22),SAUCERHULL,0,.28,0); ship.add(disc);
+  const rim=mesh(new THREE.TorusGeometry(4.05,.09,6,28),SAUCERDK,0,.22,0); rim.rotation.x=Math.PI/2; ship.add(rim);
+  const dome=SPH(1.35,SAUCERDM,0,.62,0); dome.scale.set(1.15,.72,1.15); ship.add(dome);
+  const domeBand=mesh(new THREE.TorusGeometry(1.15,.05,6,18),SAUCERHULL,0,.48,0); domeBand.rotation.x=Math.PI/2; ship.add(domeBand);
+  for(let i=0;i<8;i++){
+    const a=i/8*Math.PI*2;
+    const seam=BOX(.06,.03,1.55,SAUCERDK,Math.cos(a)*2.35,.46,Math.sin(a)*2.35);
+    seam.rotation.y=-a; ship.add(seam);
+  }
+  const lights=[];
+  for(let i=0;i<14;i++){
+    const a=i/14*Math.PI*2;
+    const lamp=SPH(.09,i%5===0?SAUCERDK:SAUCERLT,Math.cos(a)*4.12,.24,Math.sin(a)*4.12);
+    lamp.castShadow=false; ship.add(lamp); lights.push(lamp);
+  }
+  g.add(ship);
+  const debris=[[-3.6,.1,2.4,.7,.5],[3.8,.08,-2.2,.55,.9],[-2.2,.06,-3.5,.4,.35],[4.4,.05,1.6,.45,.3],[-4.6,.07,-.6,.35,.55]];
+  for(const [x,y,z,w,d] of debris){
+    const bit=BOX(w,.12,d,SAUCERHULL,x,y,z); bit.rotation.y=x+z; bit.rotation.z=.3; g.add(bit);
+  }
+  g.userData.saucer={lights,lava,pool,t:0};
+  g.scale.setScalar(.74);
+  addContact(g,7.2,7.2);
+  return g;
+}
 function clearGreyProps(){for(const p of greyProps)scene.remove(p.mesh); greyProps.length=0}
 function placeGrey(x,z){
   const m=buildGrey(); m.position.set(x,hgt(x,z),z); m.rotation.y=Math.PI*.78; scene.add(m); addContact(m,.55,.7);
@@ -3530,8 +3577,20 @@ function placeGreyTank(x,z){
   const m=buildGreyTank(); m.position.set(x,hgt(x,z),z); scene.add(m);
   greyProps.push({kind:'tank',mesh:m,x,z}); return greyProps.length-1;
 }
+function placeSaucer(x,z){
+  const m=buildSaucer(); m.position.set(x,hgt(x,z),z); scene.add(m);
+  greyProps.push({kind:'saucer',mesh:m,x,z}); return greyProps.length-1;
+}
 function updGreyProps(dt){
   for(const p of greyProps){
+    const saucer=p.mesh.userData.saucer;
+    if(saucer){
+      saucer.t+=dt;
+      const pulse=.75+.35*Math.sin(saucer.t*2.2);
+      saucer.lava.material.emissiveIntensity=pulse;
+      saucer.pool.material.emissiveIntensity=pulse*.9;
+      saucer.lights.forEach((lamp,i)=>{if(lamp.material===SAUCERLT)lamp.material.emissiveIntensity=.7+.55*Math.sin(saucer.t*3+i)});
+    }
     const tank=p.mesh.userData.tank; if(!tank)continue;
     tank.t+=dt;
     tank.alien.position.y=tank.baseY+Math.sin(tank.t*1.05)*.055;
@@ -3556,6 +3615,17 @@ function previewGreys(){
   placeGrey(x,z);
   placeGreyTank(x+2.4,z+.2);
   if(hq)addUnit('rifle',ME,x+1.15,z+.15);
+  let sx=0, sz=0, placed=false;
+  for(const [dx,dz] of [[-10,8],[8,-10],[-8,-8],[10,6],[0,-12],[12,0]]){
+    const tx=w2t(x+dx), ty=w2t(z+dz);
+    let ok=true;
+    for(let oy=-4;oy<=4&&ok;oy++)for(let ox=-4;ox<=4;ox++){
+      if(!inb(tx+ox,ty+oy)||rock[idx(tx+ox,ty+oy)]||isWater(tx+ox,ty+oy)){ok=false;break}
+    }
+    if(ok){sx=t2w(tx); sz=t2w(ty); placed=true; break}
+  }
+  if(!placed){sx=x; sz=z+12}
+  placeSaucer(sx,sz);
   target.set(x+1.2,0,z); camH=8; applyCam();
   return greyProps.map(p=>({kind:p.kind,x:+p.x.toFixed(2),z:+p.z.toFixed(2)}));
 }
@@ -3585,6 +3655,8 @@ window.CD={
   buildGreyTank(){return buildGreyTank()},
   spawnGrey(x,z){return placeGrey(x??0,z??0)},
   spawnGreyTank(x,z){return placeGreyTank(x??0,z??0)},
+  buildSaucer(){return buildSaucer()},
+  spawnSaucer(x,z){return placeSaucer(x??0,z??0)},
   previewGreys(){return previewGreys()},
   greyProps(){return greyProps.map(p=>{p.mesh.updateMatrixWorld(true); const b=new THREE.Box3().setFromObject(p.mesh); return {kind:p.kind,x:+p.x.toFixed(2),z:+p.z.toFixed(2),h:+(b.max.y-b.min.y).toFixed(3)}})}
 };
