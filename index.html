@@ -2478,11 +2478,11 @@ function applySnap(s){
     let e=byId.get(d.id);
     if(e&&(e.type!==d.type||e.team!==d.team||e.k!==d.k)){scene.remove(e.mesh);if(e.k==='b'){for(let y=e.ty;y<e.ty+e.h;y++)for(let x=e.tx;x<e.tx+e.w;x++)occ[idx(x,y)]=null}e.dead=true;e=null}
     if(!e)e=spawnSnapEnt(d);
-    e.hp=d.hp; e.max=d.max; e.ang=d.ang; e.rank=d.rank; e.kills=d.kills; e.age=d.age;
+    e.hp=d.hp; e.max=d.max; e.ang=d.ang; e.rank=d.rank||0; e.kills=d.kills||0; e.age=d.age;
     e.nx=d.x; e.nz=d.z;
     if(e.k==='u'&&e.nx!==undefined&&Math.hypot(e.x-e.nx,e.z-e.nz)>4){e.x=e.nx;e.z=e.nz}
-    if(d.k==='b'){e.repairing=d.repairing;e.queue=d.queue||[];e.rally=d.rally||null;e.mesh.scale.y=.05+.95*(e.age||1)}
-    if(d.load!==undefined&&e.h){e.h.load=d.load;if(e.mesh.userData.fill)e.mesh.userData.fill.scale.y=Math.max(.01,d.load/(e.def.cap||300))}
+    if(d.k==='b'){e.repairing=!!d.repairing;e.queue=d.queue||[];e.rally=d.rally||null;e.mesh.scale.y=.05+.95*(e.age||1)}
+    if(e.type==='harvester'&&e.h){const ld=d.load||0;e.h.load=ld;if(e.mesh.userData.fill)e.mesh.userData.fill.scale.y=Math.max(.01,ld/(e.def.cap||300))}
     e.dead=false;
   }
   for(const e of ents){
