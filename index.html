@@ -1975,8 +1975,11 @@ const ICON={
   copter:'<path d="M5 11h38M24 11v6"/><path d="M10 29a14 11 0 0 1 28 0v4H10z" fill="currentColor" fill-opacity=".2"/><path d="M38 31h7M43 25v12M15 39l-4 4M33 39l4 4" stroke="var(--me)"/>'
 };
 Object.assign(ICON,{medic:'<rect x="9" y="9" width="30" height="30" fill="currentColor" fill-opacity=".15"/><path d="M24 15v18M15 24h18" stroke="var(--bad)" stroke-width="6"/>',
-  colossus:'<rect x="13" y="10" width="22" height="16" fill="currentColor" fill-opacity=".2"/><path d="M35 16h9" stroke="var(--me)" stroke-width="4"/><path d="M18 26l-5 16M30 26l5 16"/>',
-  swarm:ICON.artillery+'<path d="M10 14h12M10 20h12" stroke="var(--me)" stroke-width="3"/>',buggy:ICON.bike,flamer:ICON.crusher+'<path d="M40 8c6 8 0 14-4 10" stroke="var(--gold)"/>',sam:ICON.turret+'<path d="M16 24 29 6" stroke="var(--me)" stroke-width="4"/>'});
+  colossus:'<rect x="12" y="9" width="24" height="16" rx="2" fill="currentColor" fill-opacity=".22"/><path d="M16 14h8v6h-8z" fill="var(--me)" fill-opacity=".35"/><path d="M36 15h9M36 20h7" stroke="var(--me)" stroke-width="3.6"/><path d="M18 25l-5 17M30 25l5 17M10 42h6M32 42h6"/>',
+  swarm:'<rect x="8" y="24" width="28" height="10" rx="2" fill="currentColor" fill-opacity=".2"/><path d="M12 24l4-10h16l4 10" fill="currentColor" fill-opacity=".12"/><path d="M10 12h14M10 17h14M10 22h14" stroke="var(--me)" stroke-width="2.8"/><circle cx="14" cy="37" r="4"/><circle cx="24" cy="37" r="4"/><circle cx="32" cy="37" r="4"/>',
+  buggy:'<path d="M8 29h32l-4-9H16z" fill="currentColor" fill-opacity=".2"/><path d="M22 20l4-6h8" stroke="var(--me)" stroke-width="2.6"/><circle cx="14" cy="33" r="5" fill="currentColor" fill-opacity=".25"/><circle cx="34" cy="33" r="5" fill="currentColor" fill-opacity=".25"/>',
+  flamer:'<rect x="9" y="22" width="24" height="12" rx="2" fill="currentColor" fill-opacity=".2"/><path d="M33 25h6" stroke="var(--me)" stroke-width="3"/><path d="M39 25c5-6 8 0 4 6-2 3-5 1-4-6z" fill="var(--gold)" stroke="var(--gold)"/><circle cx="14" cy="37" r="4"/><circle cx="28" cy="37" r="4"/>',
+  sam:'<path d="M10 38h28l-4-8H14z" fill="currentColor" fill-opacity=".2"/><rect x="18" y="22" width="12" height="8" rx="1"/><path d="M20 22 33 7M26 24 38 11" stroke="var(--me)" stroke-width="3.2"/>'});
 const ico=t=>`<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICON[t]}</svg>`;
 function mkBtn(type,parent,isB){
   const b=document.createElement('button'); b.className='item'; b.id='b-'+type;
