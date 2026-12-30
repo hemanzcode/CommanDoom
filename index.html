@@ -1361,6 +1361,24 @@ function boom(x,z,s,col=0xffa040,dur=.5,delay=0,h=.4){
     c.rotation.x=-Math.PI/2;c.scale.setScalar(s*1.5);part(c,16,delay,k=>{c.position.set(x,gy+.04,z);c.material.opacity=Math.min(1,(1-k)*3)})}
   if(big)shake=Math.max(shake,.22);
 }
+const emberT=(()=>{const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d'),grd=g.createRadialGradient(8,8,0,8,8,8);grd.addColorStop(0,'rgba(255,230,160,1)');grd.addColorStop(.45,'rgba(255,120,36,.75)');grd.addColorStop(1,'rgba(180,40,8,0)');g.fillStyle=grd;g.fillRect(0,0,16,16);return PIX(c)})();
+const embers=[];
+function lavaTiles(){const out=[]; if(MAP!=='inferno')return out; for(let i=0;i<N*N;i++)if(rock[i]===2&&vis[i]===2)out.push(i); return out}
+function updEmbers(dt){
+  const cap=GFXLOW?6:16, tiles=lavaTiles();
+  if(tiles.length&&embers.length<cap&&Math.random()<(GFXLOW?.08:.18)){
+    const i=tiles[Math.random()*tiles.length|0], x=t2w(i%N)+(Math.random()-.5)*.7, z=t2w((i/N)|0)+(Math.random()-.5)*.7;
+    const s=sprite(emberT,true); s.scale.setScalar(.18+Math.random()*.22); s.position.set(x,hgt(x,z)+.2,z); scene.add(s);
+    embers.push({s,t:0,dur:1.4+Math.random()*1.2,x,z,vy:.55+Math.random()*.5});
+  }
+  for(const e of embers){
+    e.t+=dt; const k=e.t/e.dur;
+    e.s.position.set(e.x+Math.sin(e.t*3)*.15,hgt(e.x,e.z)+.2+e.vy*e.t,e.z);
+    e.s.material.opacity=k<1?.85*(1-k):0;
+    if(k>=1){scene.remove(e.s); poolSpr.push(e.s); e.dead=true}
+  }
+  for(let i=embers.length-1;i>=0;i--)if(embers[i].dead)embers.splice(i,1);
+}
 function updParts(dt){
   for(const p of parts){p.t+=dt;if(p.t<0)continue;const k=p.t/p.dur;
     if(k>=1){recyclePart(p.o);p.done=true}else{p.o.visible=true;p.fn(k)}}
@@ -2362,7 +2380,7 @@ function tick(dt){
   time+=dt; pw=powerOf(ME); {const lp=lowPower(ME);if(lp&&!tick.lp){say('Low power');toast('Energia baixa: produção lenta')}tick.lp=lp}
   tickConstructs(dt);
   for(const e of ents){if(e.dead)continue;e.k==='u'?updateUnit(e,dt):updateBuilding(e,dt)}
-  separate(); updProj(dt); updFx(dt); updSW(dt); updCrates(dt); updGrowth(dt); updStorm(dt); floats.forEach(f=>f.t+=dt); floats=floats.filter(f=>f.t<1.1);
+  separate(); updProj(dt); updFx(dt); updEmbers(dt); updSW(dt); updCrates(dt); updGrowth(dt); updStorm(dt); floats.forEach(f=>f.t+=dt); floats=floats.filter(f=>f.t<1.1);
   ents=ents.filter(e=>!e.dead); if(!NET.on)aiUpdate(dt);
   if(NET.on&&NET.role==='host')hostBroadcast(dt);
 }
@@ -2373,7 +2391,7 @@ function guestFrame(dt){
     if(e.nx!==undefined){e.x+=(e.nx-e.x)*Math.min(1,dt*14);e.z+=(e.nz-e.z)*Math.min(1,dt*14)}
     if(e.k==='b'&&e.age<1){e.mesh.scale.y=.05+.95*e.age}
   }
-  updFx(dt); floats.forEach(f=>f.t+=dt); floats=floats.filter(f=>f.t<1.1);
+  updFx(dt); updEmbers(dt); floats.forEach(f=>f.t+=dt); floats=floats.filter(f=>f.t<1.1);
 }
 function frame(now){
   requestAnimationFrame(frame);
