@@ -155,6 +155,41 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--
 #app.mp #netChip{display:flex}
 html.touch #mpBox input,html.touch #mpBox .btn,html.touch #mode button,html.touch #mpAct button{min-height:44px}
 #storm{position:absolute;inset:0;pointer-events:none;background:rgba(40,70,150,.2);opacity:0;transition:opacity 1.5s}
+#campBtn{width:100%;margin:0 0 10px}
+#brief{position:fixed;inset:0;display:grid;place-items:center;background:rgba(7,10,13,.78);padding:16px;z-index:24;overflow:auto}
+#brief[hidden],#campHud[hidden],#radio[hidden],#uploadWrap[hidden]{display:none}
+#brief .card{width:min(640px,100%);max-height:100%;overflow:auto}
+#brief h2{color:#ff7a2a}
+#brief ol{margin:0 0 14px;padding-left:18px;color:#d7c2b4;font:400 13px/1.45 var(--display)}
+#campHud{position:absolute;left:12px;top:78px;width:min(280px,46vw);background:rgba(18,8,6,.88);border:1px solid #8a4b2c;padding:8px 10px;z-index:4;pointer-events:none}
+#campHud b{display:block;font:700 12px var(--display);letter-spacing:.08em;color:#ffb15a;margin-bottom:4px}
+#campHud li{font:500 11px/1.35 var(--mono);color:#e7d2c4;margin:0 0 3px}
+#campHud li.done{color:#5fd38d;text-decoration:line-through}
+#radio{position:absolute;left:50%;bottom:54px;transform:translateX(-50%);width:min(520px,86%);background:rgba(12,8,10,.94);border:1px solid #8a4b2c;padding:10px 12px;z-index:5}
+#radio.tele{border-color:#b57bff;box-shadow:0 0 18px rgba(150,80,255,.35)}
+#radio .who{font:700 11px var(--mono);letter-spacing:.12em;color:#f0c24b}
+#radio.tele .who{color:#d7b6ff}
+#radio p{margin:4px 0 0;font:500 13px/1.4 var(--display);color:#f3e6dc}
+#uploadWrap{position:absolute;left:50%;top:72px;transform:translateX(-50%);width:min(360px,70%);z-index:5;background:rgba(12,8,10,.9);border:1px solid #8a4b2c;padding:8px 10px;pointer-events:none}
+#uploadWrap span{font:600 11px var(--mono);color:#f0c24b}
+#uploadBar{height:8px;margin-top:6px;background:#2a160e}
+#uploadBar i{display:block;height:100%;width:0;background:#5fd38d}
+#campDebug{position:absolute;right:12px;top:78px;z-index:6;display:flex;flex-direction:column;gap:4px}
+#campDebug[hidden]{display:none}
+#campDebug button{font:600 11px var(--mono);padding:4px 6px;background:#190d0b;color:#f0c24b;border:1px solid #8a4b2c;cursor:pointer}
+#app.camp #tabs,#app.camp #bg,#app.camp .acts,#app.camp #swBtn{display:none}
+#campNote{display:none;margin:0;font:500 12px/1.4 var(--display);color:#d7c2b4}
+#app.camp #campNote{display:block}
+#cine{position:absolute;inset:0;z-index:8;pointer-events:none}
+#cine[hidden]{display:none}
+#cine .bar{position:absolute;left:0;right:0;height:11vh;background:#05070a}
+#cine .top{top:0}#cine .bot{bottom:0}
+#cineSkip{pointer-events:auto;position:absolute;right:16px;bottom:calc(11vh + 14px);font:700 12px var(--mono);letter-spacing:.08em;padding:7px 12px;background:#190d0b;color:#f0c24b;border:1px solid #8a4b2c;cursor:pointer}
+#cineBarWrap{position:absolute;left:50%;bottom:calc(11vh + 16px);transform:translateX(-50%);width:min(340px,72%);background:rgba(12,8,10,.92);border:1px solid #8a4b2c;padding:8px 10px}
+#cineBarWrap span{font:600 12px var(--mono);color:#f0c24b}
+#cineBar{height:8px;margin-top:6px;background:#2a160e}
+#cineBar i{display:block;height:100%;width:0;background:#ff7a2a}
+#app.cine #radio{bottom:calc(11vh + 58px)}
 #audio{position:absolute;inset:0;display:grid;place-items:center;background:rgba(7,10,13,.72);padding:16px;z-index:6;overflow:auto}
 #audio .card{width:min(540px,100%);max-height:100%;overflow:auto}
 .arow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px;font:500 13px var(--display)}
@@ -335,6 +370,7 @@ html.touch #fsBtn{display:inline-block}
             <p id="mpJoinStatus"></p>
           </div>
         </div>
+        <button class="btn" id="campBtn" type="button">CAMPANHA</button>
         <button class="btn" id="start">INICIAR OPERAÇÃO</button>
         <details><summary>Testar modelos 3D (.glb)</summary><p>Escolha arquivos com o nome do objeto, como tank.glb ou hq.glb. Se ficar virado errado, use tank_90.glb, tank_180.glb ou tank_270.glb. Valem até recarregar ou voltar ao menu.</p><input type="file" id="glb" accept=".glb" multiple><p id="glbMsg" aria-live="polite"></p></details>
         <details><summary>Como jogar</summary><dl>
@@ -366,6 +402,33 @@ html.touch #fsBtn{display:inline-block}
         <button class="btn" id="audClose" type="button">FECHAR</button>
       </div>
     </div>
+    <div id="brief" hidden>
+      <div class="card menu">
+        <h2>Campanha: Nave Alienígena</h2>
+        <p>A inteligência da Guarda Aurora interceptou assinaturas de energia não humanas no território da Legião Brasa: um disco caiu numa cratera vulcânica, cercado por um acampamento de pesquisa. Seres cinzentos foram vistos entre os prédios. Uma pequena equipe de reconhecimento foi enviada.</p>
+        <ol>
+          <li>Ato 1 — A travessia: cruzar o desfiladeiro, desligar as barreiras laser e fotografar a cratera.</li>
+          <li>Ato 2 — A tempestade: Yuki planta o detonador no gerador enquanto o Cyborg segura as torres.</li>
+          <li>Ato 3 — Reforço: o robô Lince chega e o portão da cratera se abre.</li>
+          <li>O Engenheiro captura a pesquisa. Os arquivos pedem a caixa com os códigos do laboratório, perdida nas cinzas.</li>
+          <li>Com os códigos, o laboratório é capturado e os Greys são libertados.</li>
+          <li>Transmitir as leituras da nave pela antena, por 60 segundos.</li>
+        </ol>
+        <p>Derrota se Yuki cair, se o Engenheiro morrer antes de capturar o laboratório, ou se toda a equipe for perdida.</p>
+        <button class="btn" id="campStart" type="button">INICIAR MISSÃO</button>
+        <button class="mb" id="campBack" type="button">Voltar</button>
+      </div>
+    </div>
+    <div id="campHud" hidden><b>OBJETIVOS</b><ul id="campObjs"></ul></div>
+    <div id="radio" hidden><div class="who" id="radioWho"></div><p id="radioTxt"></p></div>
+    <div id="uploadWrap" hidden><span id="uploadLbl">Transmissão 0%</span><div id="uploadBar"><i id="uploadFill"></i></div></div>
+    <div id="campDebug" hidden></div>
+    <div id="cine" hidden>
+      <div class="bar top"></div>
+      <div class="bar bot"></div>
+      <div id="cineBarWrap"><span id="cineLbl">Convertendo... 0%</span><div id="cineBar"><i id="cineFill"></i></div></div>
+      <button type="button" id="cineSkip">Pular</button>
+    </div>
     <div id="pauseOv" hidden>
       <div class="card"><h2>Pausado</h2><p>A partida está pausada.</p><button class="btn" id="resumeBtn" type="button">CONTINUAR</button></div>
     </div>
@@ -386,6 +449,7 @@ html.touch #fsBtn{display:inline-block}
       <div class="hd"><h1>COMMANDOOM</h1><span><button class="mb" id="fsBtn" type="button">Tela</button> <button class="mb" id="menuBtn" type="button">Menu</button> <button class="mb" id="sndBtn">Áudio</button></span></div>
     <canvas id="mini" width="400" height="258"></canvas>
     <div id="info"></div>
+    <p id="campNote">Missão de reconhecimento. Sem base: avance com a equipe e capture as estruturas da Legião com o Engenheiro.</p>
     <div class="acts"><button class="mb" id="repBtn">Reparar</button><button class="mb" id="sellBtn">Vender</button></div>
     <button class="item sw" id="swBtn" hidden><i class="prog"></i><span class="nm">PULSO ORBITAL</span><span class="cs" id="swTxt">0%</span></button>
     <div class="tabs" id="tabs"></div>
@@ -1018,6 +1082,8 @@ const MAPS={
   rio:{fields:[...F0,[36,48,2.8],[46,30,3.2],[22,33,3]],rock:1.35,off:11,hill:.5,slab:0x1f3440,river:true}};
 MAPS.inferno={fields:MAPS.rio.fields,rock:1.2,off:29,hill:.8,slab:0x3a0f08,river:true};
 let MAP='inferno';
+let campaignMission=false;
+const campBlock=new Uint8Array(N*N);
 const SNOWPINE=mat(0x2f6152);
 const isWater=(x,y)=>MAPS[MAP].river&&Math.abs(x+y-63)<=2.5&&!(Math.abs(x-y)<=3||Math.abs(Math.abs(x-y)-24)<=2.5);
 function field(cx,cy,r){for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(Math.hypot(x-cx,y-cy)<=r&&rnd()>.14){ore[idx(x,y)]=400;ore[idx(N-1-x,N-1-y)]=400}}}
@@ -1082,7 +1148,15 @@ function hgt1(tx,ty){
   if(MAPS[MAP].river)m*=clamp((Math.abs(tx+ty-64)-4)/5,0,1);
   return Math.max(0,n+.35)*.85*m*MAPS[MAP].hill;
 }
-const hgt=(x,z)=>{const tx=x+N/2,ty=z+N/2;return (hgt1(tx,ty)+hgt1(N-tx,N-ty))/2};
+function campHgt(tx,ty){
+  const climb=clamp((58-ty)/42,0,1)*2.4;
+  const side=Math.max(0,25-tx,tx-39)*.42;
+  const d=Math.hypot(tx-32,ty-14);
+  const crater=d<8.5?-.55:d<11?.15:0;
+  const pass=Math.abs(tx-32)<4.2&&ty>22&&ty<56?-.08:0;
+  return Math.max(.02,.18+climb+side+crater+pass);
+}
+const hgt=(x,z)=>{const tx=x+N/2,ty=z+N/2; if(campaignMission)return campHgt(tx,ty); return (hgt1(tx,ty)+hgt1(N-tx,N-ty))/2};
 const fc=document.createElement('canvas'); fc.width=fc.height=N*TS; const fcx=fc.getContext('2d');
 const tex=new THREE.CanvasTexture(fc); tex.encoding=THREE.sRGBEncoding; tex.anisotropy=GFXLOW?2:8;
 const MAPSZE=N*TS>>1;
@@ -1312,7 +1386,37 @@ function buildDecorInstances(){
   }
   syncDecorFog();
 }
+function buildCampaignMap(){
+  ore.fill(0); rock.fill(0); dirt.fill(0); campBlock.fill(0);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const i=idx(x,y);
+    const pass=Math.abs(x-32)<=3&&y>=22&&y<=58;
+    const spawn=Math.hypot(x-32,y-56)<6;
+    const plateau=x>=15&&x<=23&&y>=25&&y<=33;
+    const overlook=(Math.hypot(x-23,y-40)<2.2)||(Math.hypot(x-41,y-30)<2.2);
+    const crater=Math.hypot(x-32,y-14);
+    const mouth=Math.abs(x-32)<=3&&y>=20&&y<=26;
+    const lavaPool=Math.hypot(x-39.2,y-15.6)<2.2;
+    if(lavaPool)rock[i]=2;
+    else if(crater<7.2)dirt[i]=1;
+    else if(crater<10.2&&!mouth)rock[i]=1;
+    else if(!pass&&!spawn&&!plateau&&!overlook&&!mouth&&(x<26||x>38||y<8||y>60))rock[i]=1;
+    if(y>=44&&y<=47&&Math.abs(x-32)<=3)campBlock[i]=1;
+    if(y>=32&&y<=34&&Math.abs(x-32)<=3)campBlock[i]=2;
+    if(y>=23&&y<=24&&Math.abs(x-32)<=3)campBlock[i]=3;
+  }
+  {const pa=gg.attributes.position;for(let i=0;i<pa.count;i++)pa.setY(i,hgt(pa.getX(i),pa.getZ(i)));gg.computeVertexNormals()}
+  slab.material.color.set(0x3a0f08);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++)paint(x,y);
+  flushTerrain(); fcx.drawImage(tc,0,0); tex.needsUpdate=true; finishTerrain();
+  lavaLite.position.set(t2w(39),2.6,t2w(16));
+  lavaLite2.position.set(t2w(32),2.2,t2w(14));
+  lavaLite3.position.set(t2w(28),2.2,t2w(16));
+  lavaLite.intensity=lavaLite2.intensity=lavaLite3.intensity=0;
+  buildDecorInstances();
+}
 function buildMap(){
+if(campaignMission){buildCampaignMap();return}
 seed=11;
 const M=MAPS[MAP]; M.fields.forEach(f=>field(...f));
 for(let y=0;y<N;y++)for(let x=0;x<N;x++){
@@ -1337,7 +1441,7 @@ const NET={on:false,role:null,code:'',peer:null,conn:null,ready:false,started:fa
 let constructs=[null,null];
 const FACN=[0,1];
 
-const blocked=(x,y)=>!inb(x,y)||rock[idx(x,y)]||occ[idx(x,y)];
+const blocked=(x,y)=>!inb(x,y)||rock[idx(x,y)]||occ[idx(x,y)]||(campaignMission&&campBlock[idx(x,y)]);
 function addBuilding(type,team,tx,ty,instant){
   const d=DEF[type];
   const e={id:nextId++,type,def:d,team,k:'b',tx,ty,w:d.w,h:d.h,hp:d.hp,max:d.hp,x:tx+d.w/2-N/2,z:ty+d.h/2-N/2,queue:[],cd:0,dead:false,rad:Math.max(d.w,d.h)*.5,age:instant?1:0,order:{type:'idle'},ang:0,hit:0};
@@ -1355,6 +1459,7 @@ Object.assign(DEF,{
 DMG.em={inf:.55,veh:2.35,bld:1.55,air:.45};
 DEF.barracks.prod.push('yuki','cyborg'); UNITS.push('yuki','cyborg');
 Object.assign(DEF,{
+  grey:{k:'u',allyGrey:true,hp:45,speed:2.4,range:3.4,dmg:5,cd:1.2,name:'Grey',armor:'inf',r:.22,proj:'tracer',top:1.2,sight:6},
   spider:{k:'u',creature:true,hp:95,speed:4.7,range:1.75,dmg:12,cd:.5,name:'Aranha Mutante',armor:'inf',r:.55,proj:'bite',top:1.05,sight:7,bounty:35},
   worm:{k:'u',creature:true,hp:300,speed:2.15,range:2.5,dmg:52,cd:1.55,name:'Verme Gigante',armor:'veh',r:.62,proj:'crush',top:1.35,sight:6,bounty:75,burrow:true}
 });
@@ -1378,7 +1483,7 @@ function heroTaken(team,type){
 }
 function heroPlaceholder(type,team){
   const g=new THREE.Group(), col=type==='yuki'?0x35d0ff:0xff6a3a, h=type==='yuki'?.728:1.32;
-  const body=new THREE.Mesh(new THREE.CapsuleGeometry(.12,h*.55,3,6),new THREE.MeshStandardMaterial({color:col,roughness:.55}));
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(.12,.14,h*.72,8),new THREE.MeshStandardMaterial({color:col,roughness:.55}));
   body.position.y=h*.48; body.castShadow=true; g.add(body);
   const head=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),new THREE.MeshStandardMaterial({color:0xd8c2b0}));
   head.position.y=h*.92; g.add(head); g.userData.placeholder=true; return g;
@@ -1420,6 +1525,7 @@ function swapHeroMeshes(){
     const mesh=makeHeroMesh(e.type,e.team); mesh.position.copy(e.mesh.position); mesh.rotation.y=e.ang; mesh.userData.ent=e;
     if(e.mesh.userData.contact)mesh.userData.contact=e.mesh.userData.contact;
     scene.remove(e.mesh); e.mesh=mesh; scene.add(mesh);
+    if(campaignMission&&e.type==='cyborg')paintCyborg(e,cineBlue,cineOn&&cineT>7?1:0);
   }
 }
 function loadHeroes(){
@@ -1502,6 +1608,7 @@ function beginHeroDeath(e,src){
   noteKillStats(e,src);
   e.dying=true; e.hp=0; e.dieT=e.type==='yuki'?3.9:1.6; e.path=[]; e.order={type:'idle'};
   sel=sel.filter(s=>s!==e); heroPlay(e,'death',true); sfx('pop',e.x,e.z);
+  if(campaignMission&&typeof onCampKill==='function')onCampKill(e);
 }
 function updHeroDying(e,dt){
   e.dieT-=dt; if(e.dieT<=0){e.dead=true; e.dying=false; scene.remove(e.mesh)}
@@ -1737,7 +1844,7 @@ function addUnit(type,team,x,z){
   if(d&&d.creature&&!campaignOn)return null;
   const e={id:nextId++,type,def:d,team,k:'u',hp:d.hp,max:d.hp,x,z,path:[],order:{type:'idle'},cd:0,repath:0,scan:0,ang:team===MUT_TEAM?Math.random()*6.28:team?Math.PI*.75:-Math.PI*.25,rad:d.r,dead:false,hit:0,h:{state:'find',load:0,t:0,wait:0}};
   if(d.creature){e.burrowed=type==='worm';e.mutSt=type==='worm'?'under':'wander';e.emT=0;e.huntT=0;e.wanderT=0;e.dest=null}
-  e.y=hgt(x,z); e.mesh=d.creature?buildCreature(type):d.hero?makeHeroMesh(type,team):useModel(buildMesh(type,team),type,team); if(!d.air)addContact(e.mesh,d.creature?(type==='worm'?2.2:2.5):d.r*3.4,d.creature?(type==='worm'?2.8:2.5):d.r*3.4); e.mesh.position.set(x,e.y,z); e.mesh.userData.ent=e; if(e.burrowed)e.mesh.visible=false; scene.add(e.mesh); ents.push(e);
+  e.y=hgt(x,z); e.mesh=d.creature?buildCreature(type):d.hero?makeHeroMesh(type,team):d.allyGrey?buildGrey():useModel(buildMesh(type,team),type,team); if(!d.air)addContact(e.mesh,d.creature?(type==='worm'?2.2:2.5):d.r*3.4,d.creature?(type==='worm'?2.8:2.5):d.r*3.4); e.mesh.position.set(x,e.y,z); e.mesh.userData.ent=e; if(e.burrowed)e.mesh.visible=false; scene.add(e.mesh); ents.push(e);
   if(type==='harvester')e.order={type:'harvest'};
   noteBuilt(e);
   return e;
@@ -1955,7 +2062,8 @@ function kill(e,src){
     boom(e.x,e.z,e.rad*1.7);for(let i=1;i<7;i++)boom(e.x+(Math.random()-.5)*e.w*.9,e.z+(Math.random()-.5)*e.h*.9,e.rad*(.6+Math.random()*.6),0xffa040,.5,i*.13,.3+Math.random()*.7)}
   else if(e.def.creature)boom(e.x,e.z,e.type==='worm'?1.5:.85,0x7dff4a,.45);
   else if(e.def.armor==='inf')boom(e.x,e.z,.45);else{const h=e.def.air?2.6:.4;boom(e.x,e.z,1.35,0xffa040,.5,0,h);boom(e.x+.3,e.z-.2,.8,0xffa040,.5,.14,h)}
-  if(e.type==='hq')endGame(e.team!==ME);
+  if(e.type==='hq'&&!campaignMission)endGame(e.team!==ME);
+  if(campaignMission&&typeof onCampKill==='function')onCampKill(e);
 }
 
 /* ---------- unidades ---------- */
@@ -2068,9 +2176,11 @@ function updateEngineer(u,dt){
 }
 function captureBuilding(b,u){
   if(b.type==='hq'){toast('O Centro de Comando não pode ser capturado');u.order={type:'idle'};return}
+  if(campaignMission&&b===CAMP.labB&&!CAMP.codes){toast('Precisamos dos códigos de acesso'); radio('Engenheiro','Precisamos dos códigos de acesso.'); u.order={type:'idle'}; return}
   scene.remove(b.mesh); b.team=u.team; b.queue=[]; b.eng=null; b.repairing=false;
   b.mesh=buildMesh(b.type,b.team); b.mesh.add(BOX(b.w*.98,1.2,b.h*.98,MT.concreteD,0,-1.1,0)); b.mesh.position.set(b.x,b.y,b.z); b.mesh.userData.ent=b; scene.add(b.mesh);
-  u.dead=true; scene.remove(u.mesh); sel=sel.filter(x=>x!==u);
+  if(campaignMission){u.order={type:'idle'}; if(typeof onCampCapture==='function')onCampCapture(b)}
+  else{u.dead=true; scene.remove(u.mesh); sel=sel.filter(x=>x!==u)}
   boom(b.x,b.z,b.rad*1.2,0x8fe8ff,.5); if(b.team===ME){toast('Estrutura capturada: '+b.def.name);sfx('ready');say('Structure captured')}
 }
 let floats=[];
@@ -2405,6 +2515,7 @@ stage.addEventListener('wheel',e=>{e.preventDefault();camH=clamp(camH*(e.deltaY>
 window.addEventListener('keydown',e=>{
   if(e.target.tagName==='BUTTON'&&(e.key===' '||e.key==='Enter'))return;
   const k=e.key.toLowerCase(); keys.add(k);
+  if(cineOn&&k==='escape'){endCampCine();return}
   if(paused||over)return;
   if(k==='escape'){stopPlacing();cancelModes();amoveMode=false;stage.style.cursor=''}
   if(k==='s'&&!e.ctrlKey){issue({a:'stop',ids:sel.filter(x=>x.k==='u'&&x.team===ME&&x.type!=='harvester'&&!x.dead).map(x=>x.id)})}
@@ -2412,7 +2523,7 @@ window.addEventListener('keydown',e=>{
   if(k==='q'&&!e.ctrlKey){const army=ents.filter(o=>!o.dead&&o.team===ME&&o.k==='u'&&o.type!=='harvester');setSel(army);if(army.length)toast(army.length+' unidades de combate selecionadas')}
   if(/^[1-9]$/.test(k)){if(e.ctrlKey||e.metaKey){groups[k]=sel.filter(s=>s.team===ME);e.preventDefault()}else if(groups[k]){setSel(groups[k].filter(s=>!s.dead))}}
 });
-window.addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());if(e.key.toLowerCase()==='p'&&!over&&$('intro').hidden){if(NET.on){toast('No multiplayer a partida não pausa');return}paused=!paused;toast(paused?'Pausado (P para continuar)':'Retomado');syncPauseUi()}});
+window.addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());if(e.key.toLowerCase()==='p'&&!over&&$('intro').hidden){if(cineOn)return;if(NET.on){toast('No multiplayer a partida não pausa');return}paused=!paused;toast(paused?'Pausado (P para continuar)':'Retomado');syncPauseUi()}});
 window.addEventListener('blur',()=>keys.clear());
 function clampT(){ // mantém a tela sobre o mapa em qualquer ângulo de câmera
   const L=N/Math.SQRT2, a=camH*W/H/2, b=camH/(2*SQ), D=Math.max(0,L-.5*(a+b))/Math.SQRT2;
@@ -2451,7 +2562,7 @@ function addMiniPing(x,z){const now=performance.now();if(miniPings.some(p=>now-p
 function drawMini(){
   mx.setTransform(1,0,0,1,0,0); mx.clearRect(0,0,MW,MH);
   radarOn=hasB(ME,'radar')&&!lowPower(ME)&&!storm.on;
-  if(!radarOn){mx.fillStyle='#070a0d';mx.fillRect(0,0,MW,MH);mx.fillStyle='#7f929f';mx.font='500 20px "IBM Plex Mono",monospace';mx.textAlign='center';
+  if(!radarOn&&!campaignMission){mx.fillStyle='#070a0d';mx.fillRect(0,0,MW,MH);mx.fillStyle='#7f929f';mx.font='500 20px "IBM Plex Mono",monospace';mx.textAlign='center';
     mx.fillText(storm.on?'TEMPESTADE':hasB(ME,'radar')?'ENERGIA BAIXA':'SEM RADAR',MW/2,MH/2-4);mx.font='400 14px "IBM Plex Mono",monospace';mx.fillText(storm.on?'radar offline':hasB(ME,'radar')?'radar offline':'construa um Radar',MW/2,MH/2+18);mx.textAlign='start';return}
   mx.setTransform(MK/TS,MK*SQ/TS,-MK/TS,MK*SQ/TS,MW/2,MH/2-N*MK*SQ); mx.drawImage(fc,0,0);
   mx.setTransform(1,0,0,1,0,0);
@@ -2460,6 +2571,7 @@ function drawMini(){
     if(e.k==='b'){mx.fillRect(x-4,y-3,8,6)}else{mx.fillRect(x-2,y-2,e.def.creature?5:4,e.def.creature?5:4)}}
   const cs=[[0,0],[W,0],[W,H],[0,H]].map(([px,py])=>{const g=groundAt(px,py);return g?m2s(g.x+N/2,g.z+N/2):[0,0]});
   mx.strokeStyle='rgba(255,255,255,.8)';mx.lineWidth=1.5;mx.beginPath();cs.forEach((c,i)=>i?mx.lineTo(c[0],c[1]):mx.moveTo(c[0],c[1]));mx.closePath();mx.stroke();
+  if(campaignMission&&CAMP.codeCrate&&!CAMP.codes){const [cx,cy]=m2s(CAMP.codeCrate.x+N/2,CAMP.codeCrate.z+N/2);mx.fillStyle='#f0c24b';mx.fillRect(cx-3,cy-3,7,7);mx.strokeStyle='#fff3c4';mx.strokeRect(cx-5,cy-5,11,11)}
   const now=performance.now();
   for(let i=miniPings.length-1;i>=0;i--){const p=miniPings[i],age=(now-p.t)/1800;if(age>=1){miniPings.splice(i,1);continue}
     const [px,py]=m2s(p.x+N/2,p.z+N/2),rad=4+age*18;
@@ -2492,7 +2604,7 @@ function startAmbience(){
 function startMusic(){
   const roots=[55,55,65.4,49]; let step=0;
   setInterval(()=>{
-    if(!AC||!bus||!bus.mus||!AUD.mus||paused||over)return;
+    if(!AC||!bus||!bus.mus||!AUD.mus||paused||over||campaignMission)return;
     const combat=typeof projs!=='undefined'&&projs.length>0;
     const r=roots[(step>>3)%roots.length];
     if(step%2===0)tone(r,.28,'sawtooth',combat?.055:.03,0,0,bus.mus,220);
@@ -2617,6 +2729,58 @@ function updFog(){
 /* ---------- toque (celular e tablet) ---------- */
 const appEl=$('app'); if(COARSE){appEl.classList.add('touch');document.documentElement.classList.add('touch')}
 function unlockAudio(){if(!AC)audioInit(); if(AC&&AC.state==='suspended')AC.resume()}
+const CAMP_OGG={
+  serra:'assets/campanha/01_serra_ambiente.ogg',
+  raio:['assets/campanha/02_tempestade_raio_01.ogg','assets/campanha/02_tempestade_raio_02.ogg','assets/campanha/02_tempestade_raio_03.ogg'],
+  detonador:'assets/campanha/03_detonador_explosao.ogg',
+  conversao:'assets/campanha/04_cyborg_conversao.ogg',
+  telepatia:'assets/campanha/05_greys_telepatia.ogg',
+  tanques:'assets/campanha/06_tanques_alarme.ogg',
+  falcon:'assets/campanha/07_falcon_suprimento.ogg',
+  upload:'assets/campanha/08_antena_upload_loop.ogg',
+  concluido:'assets/campanha/08_antena_concluido.ogg',
+  vitoria:'assets/campanha/09_vitoria_campanha.ogg'
+};
+const campBuf={}, campPlayed=[];
+let campLoad=null, campLoop=null, campLoopName='', campVoice=null;
+function campAudioUrls(){return [CAMP_OGG.serra,...CAMP_OGG.raio,CAMP_OGG.detonador,CAMP_OGG.conversao,CAMP_OGG.telepatia,CAMP_OGG.tanques,CAMP_OGG.falcon,CAMP_OGG.upload,CAMP_OGG.concluido,CAMP_OGG.vitoria]}
+function loadCampAudio(){
+  if(!campaignMission)return Promise.resolve(false);
+  unlockAudio();
+  if(!AC)return Promise.resolve(false);
+  if(campLoad)return campLoad;
+  campLoad=Promise.all(campAudioUrls().map(async url=>{
+    if(campBuf[url])return;
+    const res=await fetch(url); if(!res.ok)throw new Error(url);
+    campBuf[url]=await AC.decodeAudioData(await res.arrayBuffer());
+  })).then(()=>true).catch(()=>false);
+  return campLoad;
+}
+function campStopLoop(){
+  if(campLoop){try{campLoop.stop()}catch(e){} campLoop=null}
+  campLoopName='';
+}
+function campStopVoice(){if(campVoice){try{campVoice.stop()}catch(e){} campVoice=null}}
+function stopCampAudio(){campStopLoop(); campStopVoice()}
+function campPlay(url,loop,channel){
+  if(!campaignMission||!url)return false;
+  unlockAudio();
+  if(!AC||!bus)return false;
+  const buf=campBuf[url];
+  if(!buf){loadCampAudio().then(ok=>{if(ok&&campaignMission)campPlay(url,loop,channel)}); return false}
+  const src=AC.createBufferSource(), g=AC.createGain();
+  src.buffer=buf; src.loop=!!loop; g.gain.value=1;
+  src.connect(g); g.connect(channel==='mus'?bus.mus:bus.sfx);
+  src.start();
+  campPlayed.push(url.split('/').pop());
+  if(loop){campStopLoop(); campLoop=src; campLoopName=url.split('/').pop()}
+  else if(url===CAMP_OGG.conversao){campStopVoice(); campVoice=src; src.onended=()=>{if(campVoice===src)campVoice=null}}
+  return true;
+}
+function campPlayKey(key,loop,channel){
+  const url=key==='raio'?CAMP_OGG.raio[Math.random()*CAMP_OGG.raio.length|0]:CAMP_OGG[key];
+  return campPlay(url,loop,channel);
+}
 function syncPauseUi(){
   const show=paused&&!over&&$('intro').hidden&&$('quit').hidden&&document.documentElement.classList.contains('touch');
   $('pauseOv').hidden=!show;
@@ -2758,10 +2922,12 @@ function updSW(dt){
 }
 const storm={on:false,t:0,next:140+Math.random()*80,bolt:0};
 function boltFx(x,z){
-  const b=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,40,6),new THREE.MeshBasicMaterial({color:0xcfe6ff,transparent:true,opacity:1,depthWrite:false}));
-  b.position.set(x,20+hgt(x,z),z); scene.add(b); fxs.push({m:b,t:0,dur:.25,s0:1,s1:1,op:1}); boom(x,z,1.2,0xcfe6ff,.3); sfx('thunder',x,z);
+  const rad=campaignMission?.22:.08, tall=campaignMission?32:40;
+  const b=new THREE.Mesh(new THREE.CylinderGeometry(rad,rad,tall,6),new THREE.MeshBasicMaterial({color:0xe7f4ff,transparent:true,opacity:1,depthWrite:false}));
+  b.position.set(x,tall*.5+hgt(x,z),z); scene.add(b); fxs.push({m:b,t:0,dur:campaignMission?.55:.25,s0:1,s1:1,op:1}); boom(x,z,campaignMission?1.8:1.2,0xcfe6ff,.3); if(campaignMission)campPlayKey('raio'); else sfx('thunder',x,z);
 }
 function updStorm(dt){
+  if(campaignMission)return;
   if(!storm.on){
     storm.next-=dt;
     if(storm.next<=0&&time>90){storm.on=true;storm.t=26;storm.bolt=0;$('storm').style.opacity=1;toast('Tempestade elétrica: radar offline');sfx('alert');say('Electrical storm')}
@@ -2777,6 +2943,7 @@ function updStorm(dt){
 let crates=[],crateT=35;
 const crateMat=mat(0xf0c24b,{emissive:0x6a4a08,roughness:.4});
 function updCrates(dt){
+  if(campaignMission){updCampCrates(dt);return}
   crateT-=dt;
   if(crateT<=0&&crates.length<3){
     crateT=50;
@@ -2801,6 +2968,7 @@ function addOreMesh(i){
 }
 let growT=4;
 function updGrowth(dt){
+  if(campaignMission)return;
   growT-=dt; if(growT>0)return; growT=4; let count=0;
   for(let i=0;i<N*N;i++){if(ore[i]>0){count++;if(ore[i]<400){ore[i]=Math.min(400,ore[i]+8);if(oreMesh[i])setOreScale(i,.45+.55*ore[i]/400)}}}
   if(count>260)return;
@@ -3061,14 +3229,15 @@ function tickConstructs(dt){
   }
 }
 function tick(dt){
-  time+=dt; pw=powerOf(ME); {const lp=lowPower(ME);if(lp&&!tick.lp){say('Low power');toast('Energia baixa: produção lenta')}tick.lp=lp}
+  time+=dt; pw=powerOf(ME); {const lp=lowPower(ME);if(lp&&!tick.lp){if(!campaignMission){say('Low power');toast('Energia baixa: produção lenta')}}tick.lp=lp}
   tickConstructs(dt);
   sampleStats(false);
   if(NET.on&&NET.role==='host'&&NET.statsDue)sendMatchStats(false);
   for(const e of ents){if(e.dead)continue;e.k==='u'?updateUnit(e,dt):updateBuilding(e,dt)}
   separate(); updProj(dt); updHeroNades(dt,true); updC4(dt); updFx(dt); EMShot.update(dt,cam); updEmbers(dt); updSW(dt); updCrates(dt); updGrowth(dt); updStorm(dt); floats.forEach(f=>f.t+=dt); floats=floats.filter(f=>f.t<1.1);
-  ents=ents.filter(e=>!e.dead); if(!NET.on)aiUpdate(dt);
-  updMutants(dt);
+  ents=ents.filter(e=>!e.dead); if(!NET.on&&!campaignMission)aiUpdate(dt);
+  if(campaignMission)updCampaign(dt);
+  else updMutants(dt);
   if(NET.on&&NET.role==='host')hostBroadcast(dt);
 }
 function guestFrame(dt){
@@ -3113,6 +3282,7 @@ function frameInner(now){
   {const bl=Math.sin(now/230)>0;MT.lampR.emissiveIntensity=bl?1.4:.1;MT.lampG.emissiveIntensity=bl?.1:1.2;MT.lampA.emissiveIntensity=Math.sin(now/400)>.3?1.2:.2}
   {const pulse=.62+.28*Math.sin(now/540); for(let i=0;i<ORE_MATS.length;i++)ORE_MATS[i].emissiveIntensity=pulse}
   if(MAP==='inferno'){const pulse=.5+.5*Math.sin(now/680); ground.material.emissiveIntensity=.78+.34*pulse; setLavaLights(pulse)}
+  if(cineOn){const step=cineHold?0:Math.max(0,(performance.now()-cineStart)/1000-cineT); updCampCine(step); if(!cineHold)updFx(Math.min(step,.2))}
   if($('intro').hidden){updGreyProps(dt); refreshFrustum(); applyLod(); syncDecorFog(); syncContacts(); R.render(scene,cam); drawOv();}
   cashShown+=(cash[ME]-cashShown)*Math.min(1,dt*10); $('cash').textContent=Math.round(cashShown).toLocaleString('pt-BR');
   $('ucount').textContent=ents.filter(e=>e.team===ME&&e.k==='u').length;
@@ -3217,7 +3387,31 @@ function nearestPrey(u,r){
   }
   return best;
 }
+function campCraterSpot(tx,ty){
+  if(!campaignMission||!inb(tx,ty))return false;
+  if(Math.hypot(tx-32,ty-14)>10.2||ty>21)return false;
+  if(Math.hypot(tx-32,ty-8)<4.6)return false;
+  if(tx>=15&&tx<=23&&ty>=25&&ty<=33)return false;
+  if(rock[idx(tx,ty)]===2)return false;
+  return true;
+}
+function campWormDest(u){
+  for(let k=0;k<28;k++){
+    const a=Math.random()*Math.PI*2, d=3.5+Math.random()*5.5;
+    const tx=clamp(Math.round(u.x+N/2+Math.cos(a)*d),1,N-2);
+    const ty=clamp(Math.round(u.z+N/2+Math.sin(a)*d),1,N-2);
+    if(campCraterSpot(tx,ty))return {x:t2w(tx),z:t2w(ty)};
+  }
+  return {x:t2w(29),z:t2w(16)};
+}
+function campClampWorm(u){
+  if(!campaignMission||!u||u.type!=='worm')return;
+  const tx=clamp(Math.round(u.x+N/2),1,N-2), ty=clamp(Math.round(u.z+N/2),1,N-2);
+  if(campCraterSpot(tx,ty))return;
+  const home=campWormDest(u); u.x=home.x; u.z=home.z; u.dest=null;
+}
 function wanderPoint(u,d0,d1){
+  if(campaignMission&&u&&u.type==='worm')return campWormDest(u);
   const a=Math.random()*Math.PI*2, d=d0+Math.random()*(d1-d0);
   const x=u.x+Math.cos(a)*d, z=u.z+Math.sin(a)*d;
   const f=nearestFree(clamp(w2t(x),1,N-2),clamp(w2t(z),1,N-2),6);
@@ -3231,7 +3425,17 @@ function randGround(){
   return {x:0,z:0};
 }
 function spawnSpiderAt(x,z){if(!campaignOn)return null; return addUnit('spider',MUT_TEAM,x,z)}
-function spawnWormAt(x,z){if(!campaignOn)return null; const e=addUnit('worm',MUT_TEAM,x,z); if(!e)return null; burstDirt(x,z); dropScar(x,z,e.ang); return e}
+function spawnWormAt(x,z){if(!campaignOn)return null; const e=addUnit('worm',MUT_TEAM,x,z); if(!e)return null; if(campaignMission)e.def=Object.assign({},e.def,{dmg:18}); burstDirt(x,z); dropScar(x,z,e.ang); return e}
+function campSpawnWorms(){
+  if(!campaignMission||mutCount('worm')>=2)return;
+  [[28,16],[36,17]].forEach(([tx,ty])=>{ if(mutCount('worm')<2&&campCraterSpot(tx,ty)) spawnWormAt(t2w(tx),t2w(ty)); });
+}
+function campWormTalk(){
+  if(!campaignMission||CAMP.wormTalk)return;
+  CAMP.wormTalk=true;
+  radio('Engenheiro','Isso aí não estava nos relatórios...');
+  setTimeout(()=>{if(campaignMission&&!over)radio('Grey','Eles fugiram quando a nave caiu. Não fiquem parados sobre as cinzas.','tele')},2800);
+}
 function spawnSpider(){
   if(!nests.length)return null;
   const n=nests[Math.floor(Math.random()*nests.length)];
@@ -3249,13 +3453,15 @@ function updateCreature(u,dt){
       return;
     }
     if(u.mutSt==='under'||u.burrowed){
-      if(!u.dest||Math.hypot(u.dest.x-u.x,u.dest.z-u.z)<.45)u.dest=wanderPoint(u,7,16);
+      if(!u.dest||Math.hypot(u.dest.x-u.x,u.dest.z-u.z)<.45)u.dest=(campaignMission&&CAMP.codeCrate&&!CAMP.codes&&Math.random()<.7)?{x:CAMP.codeCrate.x+(Math.random()-.5)*2.2,z:CAMP.codeCrate.z+(Math.random()-.5)*2.2}:wanderPoint(u,7,16);
       const dx=u.dest.x-u.x,dz=u.dest.z-u.z,dd=Math.hypot(dx,dz),sp=d.speed*1.65*dt;
       if(dd>sp){u.x+=dx/dd*sp;u.z+=dz/dd*sp;u.ang=Math.atan2(dx,dz)}else{u.x=u.dest.x;u.z=u.dest.z}
+      campClampWorm(u);
       if(nearestPrey(u,3.3)){
         const f=nearestFree(clamp(w2t(u.x),1,N-2),clamp(w2t(u.z),1,N-2),8);
         if(f){u.x=t2w(f[0]);u.z=t2w(f[1])}
-        u.burrowed=false;u.mutSt='emerge';u.emT=0;burstDirt(u.x,u.z);
+        campClampWorm(u);
+        u.burrowed=false;u.mutSt='emerge';u.emT=0;burstDirt(u.x,u.z); campWormTalk();
       }
       return;
     }
@@ -3401,6 +3607,7 @@ function aiDefendMutants(){
 
 /* ---------- início ---------- */
 function setup(){
+  if(campaignMission){setupCampaign();return}
   const mir=(t,tx,ty)=>[N-tx-DEF[t].w,N-ty-DEF[t].h];
   const mp=NET.on;
   const b0=mp?[['hq',49,49],['refinery',45,51],['factory',46,45],['barracks',53,51]]:[['hq',49,49],['refinery',45,51],['factory',46,45]];
@@ -3460,8 +3667,12 @@ function applyFaction(){ // no solo o jogador é o time 0; no multiplayer cada u
 document.querySelectorAll('.fac').forEach(b=>b.addEventListener('click',()=>{FAC=+b.dataset.f;document.querySelectorAll('.fac').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-checked',x===b)})}));
 function beginMatch(){
   time=0; constructs=[null,null]; mutSpawnT=0; mutAnnounced=false; mutWave=0; resetStats();
+  if(campaignMission){campaignOn=true; creaturesOn=false; FAC=0; ME=0; MAP='inferno'}
   if(!campaignOn)creaturesOn=false;
+  if(!campaignMission){cineOn=false; if($('cine'))$('cine').hidden=true; $('app').classList.remove('cine'); if(cineBeam)cineBeam.visible=false; if(cineLight)cineLight.intensity=0; stopCampAudio()}
   applyFaction();buildMap();setup();
+  $('app').classList.toggle('camp',!!campaignMission);
+  if($('campHud'))$('campHud').hidden=!campaignMission||cineOn;
   if(!NET.on){cash[1]=diff.cash;ai.size=diff.size;FACN[0]=FAC;FACN[1]=FAC?0:1}
   else{cash[0]=2500;cash[1]=2500}
   cashShown=cash[ME];
@@ -3469,7 +3680,7 @@ function beginMatch(){
   if(NET.on){$('app').classList.add('mp');$('netChip').style.display='flex'}
   if(document.documentElement.classList.contains('touch'))$('thint').hidden=false;
 }
-$('start').addEventListener('click',()=>{if(NET.on)return;beginMatch()});
+$('start').addEventListener('click',()=>{if(NET.on)return;campaignMission=false;beginMatch()});
 document.querySelectorAll('.map').forEach(b=>b.addEventListener('click',()=>{MAP=b.dataset.m;document.querySelectorAll('.map').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-checked',x===b)})}));
 let wasPaused=false;
 $('menuBtn').addEventListener('click',()=>{if(over){location.reload();return}if($('quit').hidden){wasPaused=paused;if(!NET.on)paused=true;$('quit').hidden=false;syncPauseUi()}});
@@ -4214,6 +4425,510 @@ function previewGreys(){
   target.set(x+1.2,0,z); camH=8; applyCam();
   return greyProps.map(p=>({kind:p.kind,x:+p.x.toFixed(2),z:+p.z.toFixed(2)}));
 }
+/* ---------- campanha jogável: Nave Alienígena ---------- */
+const CAMP={act:1, objs:[], radioT:0, barrier:[true,true], overlook:[false,false], storm:false, bolt:1.2, warn:null, genT:0, genBoom:0, falconT:18, falcon:null, rescueUsed:false, deadRocket:null, lab:false, research:false, upload:0, waveT:0, spiderT:8, crates:[], gateOpen:false, gen:null, labB:null, post:null, ant:null, lostRocket:false};
+const CAMP_OBJS=[
+  ['pass','Atravessar o desfiladeiro'],
+  ['laser1','Desligar a primeira barreira laser'],
+  ['laser2','Desligar a segunda barreira laser'],
+  ['photo1','Fotografar a cratera no primeiro mirante'],
+  ['photo2','Lançar a cápsula no segundo mirante'],
+  ['storm','Yuki destrói o gerador da tempestade'],
+  ['gate','Entrar na cratera'],
+  ['research','Capturar o posto de pesquisa'],
+  ['greys','Libertar os Greys no laboratório'],
+  ['upload','Transmitir as leituras da nave']
+];
+function campDone(id){const o=CAMP.objs.find(x=>x.id===id); if(o)o.done=true; renderCampObjs()}
+function renderCampObjs(){
+  const ul=$('campObjs'); if(!ul)return;
+  ul.innerHTML=CAMP.objs.map(o=>`<li class="${o.done?'done':''}">${o.done?'✓':'○'} ${o.label}</li>`).join('');
+}
+function radio(who,txt,tele){
+  const box=$('radio'); if(!box)return;
+  box.hidden=false; box.classList.toggle('tele',!!tele);
+  $('radioWho').textContent=who; $('radioTxt').textContent=txt; CAMP.radioT=7.5;
+  if(tele)campPlayKey('telepatia');
+}
+function campUnit(type){return ents.find(e=>!e.dead&&!e.dying&&e.team===ME&&e.type===type)}
+function campNear(u,x,z,r){return u&&!u.dead&&!u.dying&&Math.hypot(u.x-x,u.z-z)<r}
+function campAnyNear(x,z,r){return ents.some(e=>!e.dead&&!e.dying&&e.team===ME&&e.k==='u'&&Math.hypot(e.x-x,e.z-z)<r)}
+function campReveal(cx,cy,r){
+  for(let y=Math.max(0,cy-r);y<=Math.min(N-1,cy+r);y++)for(let x=Math.max(0,cx-r);x<=Math.min(N-1,cx+r);x++){
+    if((x-cx)*(x-cx)+(y-cy)*(y-cy)<=r*r&&vis[idx(x,y)]<1)vis[idx(x,y)]=1;
+  }
+  updFog();
+}
+function campClearBlock(tag){for(let i=0;i<campBlock.length;i++)if(campBlock[i]===tag)campBlock[i]=0}
+function campProp(kind,x,z,build){
+  const m=build(); m.position.set(x,hgt(x,z),z); scene.add(m);
+  greyProps.push({kind,mesh:m,x,z}); return m;
+}
+function laserMesh(){
+  const g=new THREE.Group();
+  const beam=BOX(6.2,.08,.08,mat(0xff3030,{emissive:0xff2020,emissiveIntensity:1.2}),0,1.1,0);
+  beam.castShadow=false; g.add(beam);
+  g.add(BOX(.18,1.4,.18,MT.dark,-3.1,.7,0)); g.add(BOX(.18,1.4,.18,MT.dark,3.1,.7,0));
+  return g;
+}
+function consoleMesh(){
+  const g=new THREE.Group();
+  g.add(BOX(.7,.8,.5,MT.steel,0,.4,0));
+  g.add(BOX(.4,.08,.3,mat(0x35d0ff,{emissive:0x1aa0c8,emissiveIntensity:.8}),0,.86,0));
+  return g;
+}
+function gateMesh(){
+  const g=new THREE.Group();
+  const beam=BOX(6.4,.12,.16,mat(0x46e0ff,{emissive:0x1aa8d8,emissiveIntensity:1.3}),0,1.15,0);
+  beam.castShadow=false; g.add(beam);
+  g.add(BOX(.22,1.8,.22,MT.steel,-3.2,.9,0)); g.add(BOX(.22,1.8,.22,MT.steel,3.2,.9,0));
+  g.add(BOX(6.2,.08,.08,mat(0x9af0ff,{emissive:0x46e0ff,emissiveIntensity:1}),0,.55,0));
+  return g;
+}
+function antennaMesh(){
+  const g=new THREE.Group();
+  g.add(CYL(.55,.18,MT.concreteD,0,0,0,12));
+  g.add(CYL(.08,3.4,MT.steel,0,.18,0,8));
+  const dish=mesh(new THREE.ConeGeometry(.55,.22,14,1,true),MT.white,0,2.5,0); dish.rotation.x=Math.PI*.72; g.add(dish);
+  g.add(SPH(.08,mat(0x7dffcf,{emissive:0x3dffb0,emissiveIntensity:1.1}),0,3.55,0));
+  return g;
+}
+function campTune(b,name,dmg,range){
+  if(!b)return b;
+  b.def=Object.assign({},b.def,{name:name||b.def.name});
+  if(dmg)b.def.dmg=dmg;
+  if(range)b.def.range=range;
+  return b;
+}
+function setupCampaign(){
+  clearGreyProps();
+  CAMP.act=1; CAMP.barrier=[true,true]; CAMP.overlook=[false,false]; CAMP.storm=false; CAMP.bolt=1.2; CAMP.warn=null;
+  CAMP.genT=0; CAMP.genBoom=0; CAMP.falconT=16; CAMP.falcon=null; CAMP.rescueUsed=false; CAMP.deadRocket=null;
+  CAMP.lab=false; CAMP.research=false; CAMP.codes=false; CAMP.codeWarn=false; CAMP.upload=0; CAMP.waveT=0; CAMP.spiderT=10; CAMP.wormT=4; CAMP.wormTalk=false; CAMP.gateOpen=false; CAMP.lostRocket=false;
+  CAMP.crates=[]; CAMP.gate=null; CAMP.codeCrate=null;
+  CAMP.objs=CAMP_OBJS.map(([id,label])=>({id,label,done:false}));
+  FACN[0]=0; FACN[1]=1; cash[0]=0; cash[1]=0;
+  const yuki=addUnit('yuki',0,t2w(31),t2w(56));
+  addUnit('cyborg',0,t2w(33),t2w(56));
+  addUnit('rocket',0,t2w(30),t2w(57));
+  addUnit('rocket',0,t2w(34),t2w(57));
+  addUnit('engineer',0,t2w(32),t2w(58));
+  [[27,44],[37,37],[28,29]].forEach(([x,y])=>campTune(addBuilding('turret',1,x,y,true),'Torre da Legião',9,5.1));
+  CAMP.gen=campTune(addBuilding('power',1,18,28,true),'Gerador da tempestade');
+  CAMP.post=campTune(addBuilding('radar',1,28,12,true),'Posto de pesquisa');
+  CAMP.labB=campTune(addBuilding('lab',1,35,11,true),'Laboratório');
+  CAMP.ant={x:t2w(32),z:t2w(8)};
+  campProp('antenna',CAMP.ant.x,CAMP.ant.z,antennaMesh);
+  addBuilding('barracks',1,25,15,true);
+  addUnit('grenadier',1,t2w(27),t2w(16));
+  addUnit('grenadier',1,t2w(36),t2w(16));
+  addUnit('rifle',1,t2w(30),t2w(18));
+  addUnit('tank',1,t2w(34),t2w(17));
+  addUnit('tank',1,t2w(29),t2w(13));
+  placeSaucer(t2w(32),t2w(14));
+  placeGreyTank(t2w(29),t2w(11));
+  placeGreyTank(t2w(32),t2w(10));
+  placeGreyTank(t2w(35),t2w(11));
+  CAMP.laser=[campProp('laser',t2w(32),t2w(45.5),laserMesh), campProp('laser',t2w(32),t2w(33),laserMesh)];
+  CAMP.gate=campProp('gate',t2w(32),t2w(23.5),gateMesh);
+  CAMP.consoles=[{x:t2w(36),z:t2w(46),tag:1,i:0},{x:t2w(28),z:t2w(33),tag:2,i:1}];
+  campProp('console',CAMP.consoles[0].x,CAMP.consoles[0].z,consoleMesh);
+  campProp('console',CAMP.consoles[1].x,CAMP.consoles[1].z,consoleMesh);
+  CAMP.views=[{x:t2w(23),z:t2w(40),i:0,cx:32,cy:16},{x:t2w(41),z:t2w(30),i:1,cx:32,cy:12}];
+  campPlaceCodeCrate();
+  target.set(t2w(32),0,t2w(54)); camH=15; applyCam();
+  if(yuki)setSel([yuki]);
+  $('campHud').hidden=true; renderCampObjs();
+  if($('radio'))$('radio').hidden=true;
+  updFog();
+  if(new URLSearchParams(location.search).get('debug')==='1')showCampDebug();
+}
+let cineOn=false, cineT=0, cineBlue=0, cineBeam=null, cineLight=null, cineSpark=0, cineLine=0, cineStart=0, cineHold=false;
+function campActor(type){return ents.find(e=>!e.dead&&e.team===ME&&e.type===type)}
+function prepCyborgMats(e){
+  if(!e||!e.mesh||e.mesh.userData.cineMats)return;
+  const mats=[];
+  e.mesh.traverse(n=>{
+    if(!n.isMesh||!n.material)return;
+    const list=Array.isArray(n.material)?n.material:[n.material];
+    const cloned=list.map(m=>{
+      const c=m.clone();
+      if(c.color)c.userData.baseColor=c.color.clone();
+      if(c.emissive)c.userData.baseEmissive=c.emissive.clone();
+      c.userData.baseEI=c.emissiveIntensity||0;
+      return c;
+    });
+    n.material=Array.isArray(n.material)?cloned:cloned[0];
+    mats.push(...cloned);
+  });
+  e.mesh.userData.cineMats=mats;
+}
+function paintCyborg(e,k,glow){
+  if(!e||!e.mesh)return;
+  prepCyborgMats(e);
+  const blue=new THREE.Color(0x35d0ff), mats=e.mesh.userData.cineMats||[];
+  for(const m of mats){
+    const name=m.name||'';
+    if(/Ember|Eye|Iris|placeholder/i.test(name)||m.userData.placeholder){
+      if(m.color&&m.userData.baseColor)m.color.copy(m.userData.baseColor).lerp(blue,k);
+      if(m.emissive){m.emissive.copy(m.color||blue); m.emissiveIntensity=(m.userData.baseEI||.2)+glow*1.6}
+    }else if(m.color&&m.userData.baseColor){
+      m.color.copy(m.userData.baseColor).lerp(blue,k*.78);
+      if(m.emissive&&m.userData.baseEmissive){m.emissive.copy(m.userData.baseEmissive); m.emissiveIntensity=m.userData.baseEI}
+    }
+  }
+  const body=e.mesh.children.find(c=>c.userData&&c.userData.placeholder);
+  if(body&&body.children[0]&&body.children[0].material){
+    body.children[0].material.color.setHex(k>.5?0x35d0ff:0xff6a3a);
+  }
+}
+function startCampCine(){
+  const cy=campActor('cyborg'), eng=campActor('engineer'), yuki=campActor('yuki');
+  const rockets=ents.filter(e=>!e.dead&&e.team===ME&&e.type==='rocket');
+  cineOn=true; cineT=0; cineBlue=0; cineSpark=0; cineLine=0; cineStart=performance.now(); cineHold=false;
+  paused=true; $('app').classList.add('cine');
+  if($('cine'))$('cine').hidden=false;
+  if($('campHud'))$('campHud').hidden=true;
+  if($('radio'))$('radio').hidden=true;
+  if(cy){cy.x=t2w(33.1); cy.z=t2w(55.6); cy.ang=Math.PI; cy.order={type:'idle'}; paintCyborg(cy,0,0)}
+  if(eng){eng.x=t2w(32.15); eng.z=t2w(55.85); eng.ang=Math.PI*.15; eng.order={type:'idle'}}
+  if(yuki){yuki.x=t2w(30.4); yuki.z=t2w(57.1); yuki.ang=-.4}
+  if(rockets[0]){rockets[0].x=t2w(29.3); rockets[0].z=t2w(56.6)}
+  if(rockets[1]){rockets[1].x=t2w(34.5); rockets[1].z=t2w(57.2)}
+  if(!cineBeam){
+    cineBeam=new THREE.Mesh(new THREE.CylinderGeometry(.11,.11,1,8),new THREE.MeshBasicMaterial({color:0xd7fbff,transparent:true,opacity:.95,depthWrite:false}));
+    scene.add(cineBeam);
+  }
+  if(!cineLight){cineLight=new THREE.PointLight(0x7fe7ff,0,6); scene.add(cineLight)}
+  cineLight.intensity=1.4; cineLight.color.setHex(0xff8a3a);
+  if(cy)cineLight.position.set(cy.x,.9,cy.z);
+  cineBeam.visible=true;
+  setSel([]);
+  target.set(t2w(32.7),0,t2w(56.0)); camH=6.4; applyCam();
+  if($('cineLbl'))$('cineLbl').textContent='Convertendo... 0%';
+  if($('cineFill'))$('cineFill').style.width='0%';
+  loadCampAudio().then(()=>{if(cineOn)campPlayKey('conversao')});
+}
+function endCampCine(){
+  if(!cineOn)return;
+  cineOn=false; cineBlue=1; cineHold=false;
+  const cy=campActor('cyborg');
+  if(cy){paintCyborg(cy,1,.2); if(cy.mesh){cy.mesh.rotation.x=0; cy.mesh.scale.y=1; cy.mesh.position.y=hgt(cy.x,cy.z)}}
+  if(cineBeam){cineBeam.visible=false}
+  if(cineLight)cineLight.intensity=0;
+  for(const f of fxs)freeMesh(poolFx,f.m);
+  fxs=[];
+  if($('cine'))$('cine').hidden=true;
+  if($('cineBarWrap'))$('cineBarWrap').hidden=true;
+  $('app').classList.remove('cine');
+  if($('campHud'))$('campHud').hidden=false;
+  paused=false; last=performance.now();
+  campStopVoice();
+  loadCampAudio().then(()=>{if(campaignMission&&!over)campPlayKey('serra',true,'mus')});
+  target.set(t2w(32),0,t2w(54)); camH=15; applyCam();
+  radio('Rádio Aurora','Equipe, o desfiladeiro sobe até a cratera. Há barreiras laser no caminho.');
+  if(cy)setSel([cy]);
+}
+function updCampCine(dt){
+  if(!cineOn)return;
+  cineT+=dt;
+  const cy=campActor('cyborg'), eng=campActor('engineer');
+  const pct=Math.max(0,Math.min(100,Math.floor((cineT-0.6)/6.2*100)));
+  if($('cineLbl'))$('cineLbl').textContent='Convertendo... '+pct+'%';
+  if($('cineFill'))$('cineFill').style.width=pct+'%';
+  if($('cineBarWrap'))$('cineBarWrap').hidden=cineT>7.3;
+  if(cy&&cy.mesh){
+    const kneel=cineT<7.5?1:Math.max(0,1-(cineT-7.5)/.7);
+    cy.mesh.position.y=hgt(cy.x,cy.z);
+    cy.mesh.rotation.x=.28*kneel;
+    cy.mesh.scale.y=1-.28*kneel;
+    if(cineT>=6.8)cineBlue=Math.min(1,(cineT-6.8)/.45);
+    paintCyborg(cy,cineBlue,cineT>6.8?Math.min(1,(cineT-6.8)/.3):0);
+    if(cineLight){cineLight.position.set(cy.x,.85,cy.z); cineLight.color.setHex(cineBlue>.5?0x4ec8ff:0xff8a3a); cineLight.intensity=cineBlue>.5?2.4:1.5}
+  }
+  if(eng&&cy&&cineBeam&&cineT<7.1){
+    const ax=eng.x, az=eng.z, bx=cy.x, bz=cy.z;
+    const ay=hgt(ax,az)+1.15, by=hgt(bx,bz)+1.05;
+    const dir=new THREE.Vector3(bx-ax,by-ay,bz-az);
+    cineBeam.position.set((ax+bx)/2,(ay+by)/2,(az+bz)/2);
+    cineBeam.scale.set(1,Math.max(.2,dir.length()),1);
+    cineBeam.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());
+    cineBeam.visible=true;
+  }else if(cineBeam)cineBeam.visible=false;
+  cineSpark-=dt;
+  if(cy&&cineT<7.1&&cineSpark<=0){
+    cineSpark=.08;
+    for(let i=0;i<4;i++)fx(fxG,cy.x+(Math.random()-.5)*.45,.7+Math.random()*.55,cy.z+(Math.random()-.5)*.45,Math.random()>.45?0xffd27a:0x9aefff,.28,.16,.4);
+  }
+  if(cineLine===0&&cineT>=7.7){cineLine=1; radio('Engenheiro','Conversão concluída. Ele é dos nossos agora.')}
+  if(cineLine===1&&cineT>=10.1){cineLine=2; radio('Cyborg','Sistemas reiniciados. Aguardando ordens, comandante.')}
+  if(cineT>=12.4)endCampCine();
+}
+function showCampDebug(){
+  const box=$('campDebug'); if(!box)return; box.hidden=false; box.innerHTML='';
+  [['Barreira','laser'],['Mirante','photo'],['Gerador','gen'],['Portão','gate'],['Pesquisa','research'],['Lab','lab'],['Upload','upload'],['Vitória','win'],['Derrota','lose']].forEach(([label,id])=>{
+    const b=document.createElement('button'); b.type='button'; b.textContent=label; b.onclick=()=>campDebug(id); box.appendChild(b);
+  });
+}
+function campWreck(x,z,type){
+  const mesh=buildMesh(type,1);
+  mesh.position.set(x,hgt(x,z),z); mesh.rotation.z=type==='tank'?.62:1.2; mesh.rotation.y=(x+z)*.7;
+  scene.add(mesh); greyProps.push({kind:'wreck',mesh,x,z});
+}
+function campPlaceCodeCrate(){
+  if(CAMP.codeCrate)return;
+  const x=t2w(31), z=t2w(17);
+  const m=BOX(.78,.58,.78,crateMat,0,0,0); m.position.set(x,hgt(x,z)+.1,z);
+  const glow=new THREE.Mesh(new THREE.RingGeometry(.62,.86,22),new THREE.MeshBasicMaterial({color:0xffe08a,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false}));
+  glow.rotation.x=-Math.PI/2; glow.position.y=-.02; m.add(glow); scene.add(m);
+  CAMP.codeCrate={x,z,m,glow};
+  campWreck(x-1.7,z+.5,'tank'); campWreck(x+1.8,z-.2,'tank');
+  campWreck(x-.5,z+1.6,'rifle'); campWreck(x+1.2,z+1.4,'grenadier');
+}
+function campTakeCodes(u){
+  if(!CAMP.codeCrate||CAMP.codes)return;
+  CAMP.codes=true; scene.remove(CAMP.codeCrate.m);
+  if(CAMP.objs.some(o=>o.id==='codes'))campDone('codes');
+  radio(u&&u.team===ME?'Yuki':'Equipe','Peguei os códigos! Saiam das cinzas, agora!');
+  setTimeout(()=>{if(campaignMission&&!over)radio('Grey','Os vermes estão vindo. Saiam das cinzas agora.','tele')},2200);
+}
+function updCodeCrate(){
+  const c=CAMP.codeCrate; if(!c||CAMP.codes)return;
+  if(c.glow)c.glow.material.opacity=.4+.45*Math.abs(Math.sin(performance.now()/260));
+  if(!CAMP.research)return;
+  const taker=ents.find(e=>!e.dead&&!e.dying&&e.team===ME&&e.k==='u'&&!(e.def&&e.def.air)&&Math.hypot(e.x-c.x,e.z-c.z)<1.2);
+  if(taker){campTakeCodes(taker);return}
+  if(!CAMP.codeWarn&&ents.some(e=>!e.dead&&e.team===ME&&e.k==='u'&&Math.hypot(e.x-c.x,e.z-c.z)<5.2)&&ents.some(w=>!w.dead&&w.type==='worm'&&Math.hypot(w.x-c.x,w.z-c.z)<7.5)){
+    CAMP.codeWarn=true; radio('Grey','Os vermes cercam a caixa. Peguem os códigos e saiam das cinzas.','tele');
+  }
+}
+function campDropCrate(x,z,rescue){
+  const m=BOX(.5,.5,.5,crateMat,0,0,0); m.position.set(x,hgt(x,z)+.05,z); scene.add(m);
+  CAMP.crates.push({x,z,m,rescue:!!rescue,got:false});
+}
+function updCampCrates(dt){
+  for(const c of CAMP.crates){
+    if(c.got)continue;
+    c.m.rotation.y+=dt*1.5;
+    for(const u of ents){
+      if(u.dead||u.k!=='u'||u.team!==ME||u.def.air)continue;
+      if(Math.hypot(u.x-c.x,u.z-c.z)<.9){
+        c.got=true; scene.remove(c.m);
+        if(c.rescue&&CAMP.deadRocket&&!CAMP.rescueUsed){
+          CAMP.rescueUsed=true; const r=addUnit('rocket',ME,c.x,c.z); if(r)r.hp=Math.round(r.max*.6);
+          toast('Caixa de resgate: Lançador recuperado'); radio('Falcão','Cápsula de resgate. Um Lançador voltou ao combate.');
+        }else{
+          for(const o of ents)if(!o.dead&&o.team===ME&&o.k==='u'&&Math.hypot(o.x-c.x,o.z-c.z)<7)o.hp=Math.min(o.max,o.hp+o.max*.45);
+          toast('Suprimentos do Falcão: equipe curada');
+        }
+        sfx('ready'); break;
+      }
+    }
+  }
+  CAMP.crates=CAMP.crates.filter(c=>!c.got);
+}
+function campFalcon(dt){
+  if(CAMP.act>3)return;
+  CAMP.falconT-=dt;
+  if(!CAMP.falcon&&CAMP.falconT<=0){
+    const lead=campUnit('yuki')||ents.find(e=>!e.dead&&e.team===ME&&e.k==='u');
+    if(!lead)return;
+    const f=addUnit('copter',ME,lead.x-10,lead.z+8);
+    if(f){f.order={type:'move'}; pathTo(f,lead.x+8,lead.z-6); CAMP.falcon=f; CAMP.falconDrop=false; campPlayKey('falcon'); radio('Falcão','Guarda Aurora no alto. Lançando suprimentos.');}
+    CAMP.falconT=68+Math.random()*18;
+  }
+  const f=CAMP.falcon;
+  if(f&&!f.dead){
+    const lead=campUnit('yuki');
+    if(lead&&!CAMP.falconDrop&&Math.hypot(f.x-lead.x,f.z-lead.z)<4){
+      CAMP.falconDrop=true; campDropCrate(lead.x+1.1,lead.z+.4,!!CAMP.deadRocket&&!CAMP.rescueUsed);
+      f.order={type:'move'}; pathTo(f,f.x+14,f.z-10);
+    }
+    if(lead&&Math.hypot(f.x-lead.x,f.z-lead.z)>16&&CAMP.falconDrop){f.dead=true; scene.remove(f.mesh); CAMP.falcon=null}
+  }else CAMP.falcon=null;
+}
+function campStorm(dt){
+  if(!CAMP.storm)return;
+  CAMP.bolt-=dt;
+  if(CAMP.warn){
+    CAMP.warn.t-=dt;
+    if(CAMP.warn.t<=0){
+      const x=CAMP.warn.x,z=CAMP.warn.z; CAMP.warn=null;
+      boltFx(x,z);
+      for(const o of ents)if(!o.dead&&!o.burrowed&&o.team===ME&&Math.hypot(o.x-x,o.z-z)<1.8)hurt(o,16,null);
+    }
+  }else if(CAMP.bolt<=0){
+    CAMP.bolt=1.3+Math.random()*.8;
+    const lead=campUnit('yuki')||ents.find(e=>!e.dead&&e.team===ME);
+    if(lead){
+      const x=clamp(lead.x+(Math.random()-.5)*4.2,t2w(29),t2w(35));
+      const z=clamp(lead.z+(Math.random()-.5)*4.2,t2w(26),t2w(46));
+      CAMP.warn={x,z,t:.9}; fx(ringG,x,.12,z,0x9fd8ff,.85,.9,2.6);
+    }
+  }
+}
+function campLose(msg){
+  if(over)return;
+  stopCampAudio();
+  showEndPanel('loss','Derrota','var(--bad)',msg);
+}
+function campWin(){
+  if(over)return;
+  campDone('upload');
+  campStopLoop();
+  campPlayKey('concluido');
+  setTimeout(()=>{if(campaignMission)campPlayKey('vitoria')},1200);
+  showEndPanel('win','Vitória','var(--ok)','Os Greys contam que não vieram sozinhos... outra nave está a caminho.');
+}
+function onCampKill(e){
+  if(!campaignMission||over)return;
+  if(e.type==='rocket'&&e.team===ME)CAMP.deadRocket=true;
+  if(e.type==='yuki')campLose('Yuki caiu. A missão de reconhecimento fracassou.');
+  else if(e.type==='engineer'&&!CAMP.lab)campLose('O Engenheiro caiu antes de capturar o laboratório.');
+}
+function onCampCapture(b){
+  if(!campaignMission||!b)return;
+  if(b===CAMP.post&&!CAMP.research){
+    CAMP.research=true; campDone('research');
+    radio('Arquivo da Legião','Os registros mostram um acordo. Os visitantes não vieram para atacar. O laboratório tentava capturar um verme. Uma caixa com os códigos de acesso se perdeu quando um verme atacou a equipe nas cinzas.');
+    if(!CAMP.objs.some(o=>o.id==='codes')){const i=CAMP.objs.findIndex(o=>o.id==='greys'); CAMP.objs.splice(i<0?CAMP.objs.length:i,0,{id:'codes',label:'Recuperar a caixa com os códigos do laboratório',done:!!CAMP.codes}); renderCampObjs()}
+    else if(CAMP.codes)campDone('codes');
+    setTimeout(()=>radio('Grey','Não viemos em guerra. A Legião nos traiu. Estamos sedados nos tanques. Ajudem-nos.','tele'),1600);
+    setTimeout(()=>{const g=CAMP.objs.find(o=>o.id==='greys'); if(g)g.label='Libertar os Greys no laboratório'; renderCampObjs()},3400);
+    setTimeout(()=>radio('Yuki','Não vamos deixá-los para trás. O laboratório é o próximo passo.'),14000);
+  }
+  if(b===CAMP.labB&&!CAMP.lab){
+    CAMP.lab=true; campDone('greys');
+    for(let i=greyProps.length-1;i>=0;i--)if(greyProps[i].kind==='tank'){scene.remove(greyProps[i].mesh); greyProps.splice(i,1)}
+    [[30,10],[33,10],[31,14],[34,14]].forEach(([x,y])=>addUnit('grey',ME,t2w(x),t2w(y)));
+    campPlayKey('tanques');
+    radio('Grey','Os tanques se abriram. Estamos com vocês. Levem as leituras da nave até a antena.','tele');
+    boom(CAMP.labB.x,CAMP.labB.z,2.2,0x7dffcf,.6);
+  }
+}
+function campDebug(id){
+  if(!campaignMission||over)return;
+  const y=campUnit('yuki'), eng=campUnit('engineer');
+  if(id==='laser'){CAMP.barrier=[false,false]; campClearBlock(1); campClearBlock(2); if(CAMP.laser)CAMP.laser.forEach(m=>{if(m)m.visible=false}); campDone('laser1'); campDone('laser2'); if(y){y.x=t2w(32); y.z=t2w(44)}}
+  if(id==='photo'&&y){y.x=CAMP.views[0].x; y.z=CAMP.views[0].z}
+  if(id==='gen'&&y&&CAMP.gen){y.x=CAMP.gen.x+1.4; y.z=CAMP.gen.z; CAMP.storm=true; CAMP.act=2}
+  if(id==='gate'){campClearBlock(1);campClearBlock(2);campClearBlock(3); CAMP.barrier=[false,false]; CAMP.gateOpen=true; CAMP.storm=false; if(CAMP.gate)CAMP.gate.visible=false; if(CAMP.laser)CAMP.laser.forEach(m=>{if(m)m.visible=false}); if(CAMP.gen&&!CAMP.gen.dead)kill(CAMP.gen,null); if(y&&!ents.some(e=>!e.dead&&e.team===ME&&e.type==='tank'))addUnit('tank',ME,y.x+1.4,y.z+1); campSpawnWorms()}
+  if(id==='research'&&eng&&CAMP.post){eng.x=CAMP.post.x; eng.z=CAMP.post.z; captureBuilding(CAMP.post,eng)}
+  if(id==='lab'&&eng&&CAMP.labB){if(!CAMP.research)onCampCapture(CAMP.post); if(!CAMP.codes)campTakeCodes(eng); eng.x=CAMP.labB.x; eng.z=CAMP.labB.z; captureBuilding(CAMP.labB,eng)}
+  if(id==='upload'&&y&&CAMP.ant){if(!CAMP.lab)campDebug('lab'); y.x=CAMP.ant.x; y.z=CAMP.ant.z+1.5; CAMP.upload=58}
+  if(id==='win')campWin();
+  if(id==='lose')campLose('Teste de derrota.');
+}
+function updCampaign(dt){
+  if(over)return;
+  if(CAMP.radioT>0){CAMP.radioT-=dt; if(CAMP.radioT<=0&&$('radio'))$('radio').hidden=true}
+  const yuki=campUnit('yuki'), eng=campUnit('engineer');
+  if(!yuki){campLose('Yuki caiu. A missão de reconhecimento fracassou.'); return}
+  if(!eng&&!CAMP.lab){campLose('O Engenheiro caiu antes de capturar o laboratório.'); return}
+  if(!ents.some(e=>!e.dead&&!e.dying&&e.team===ME&&e.k==='u'&&e.type!=='copter')){campLose('Toda a equipe de reconhecimento foi perdida.'); return}
+  if(yuki.z<t2w(50))campDone('pass');
+  CAMP.consoles.forEach(c=>{
+    if(!CAMP.barrier[c.i])return;
+    if(campAnyNear(c.x,c.z,1.8)){
+      CAMP.barrier[c.i]=false; campClearBlock(c.tag);
+      if(CAMP.laser[c.i])CAMP.laser[c.i].visible=false;
+      campDone(c.i?'laser2':'laser1');
+      radio('Rádio Aurora',c.i?'Segunda barreira desligada. O caminho ao alto está livre.':'Primeira barreira desligada. Avancem pelo desfiladeiro.');
+      sfx('ready');
+    }
+  });
+  CAMP.views.forEach(v=>{
+    if(CAMP.overlook[v.i]||!campAnyNear(v.x,v.z,2.1))return;
+    CAMP.overlook[v.i]=true; campReveal(v.cx,v.cy,12); campDone(v.i?'photo2':'photo1');
+    fx(ringG,v.x,.2,v.z,0xf0c24b,.4,.8,2.4); boom(v.x,v.z,.6,0xfff1c0,.35,0,1.4);
+    radio('Recon',v.i?'Cápsula lançada. O satélite revelou o flanco da cratera.':'Foto da cratera enviada. Parte do mapa foi revelada.');
+  });
+  if(!CAMP.storm&&!CAMP.gateOpen&&CAMP.gen&&!CAMP.gen.dead&&yuki.z<t2w(36)&&!CAMP.barrier[1]){
+    CAMP.storm=true; CAMP.act=2; $('storm').style.opacity=1;
+    radio('Cyborg','Torres e tempestade. Eu seguro o fogo. Yuki, o gerador fica no platô a oeste.');
+  }
+  campStorm(dt);
+  if(CAMP.storm&&CAMP.gen&&!CAMP.gen.dead&&yuki){
+    if(campNear(yuki,CAMP.gen.x,CAMP.gen.z,2.6)){
+      if(yuki.order.type!=='move'){yuki.order={type:'idle'}; yuki.path=[]}
+      CAMP.genT+=dt;
+      if(CAMP.genT>1&&CAMP.genT-dt<=1)radio('Yuki','Detonador plantado. Afastem-se do gerador.');
+      if(CAMP.genT>=5&&!CAMP.genBoom){CAMP.genBoom=3.2; toast('Detonador armado'); campPlayKey('detonador')}
+    }else if(!CAMP.genBoom)CAMP.genT=0;
+  }
+  if(CAMP.genBoom>0){
+    CAMP.genBoom-=dt;
+    if(CAMP.genBoom<=0&&CAMP.gen&&!CAMP.gen.dead){
+      boom(CAMP.gen.x,CAMP.gen.z,3.2); boom(CAMP.gen.x+.4,CAMP.gen.z-.3,2.2,0xfff1c0,.45,.08,1.1);
+      for(const o of ents){if(!o.dead&&o.team===1&&Math.hypot(o.x-CAMP.gen.x,o.z-CAMP.gen.z)<4.2)hurt(o,80,yuki)}
+      kill(CAMP.gen,yuki);
+      CAMP.storm=false; CAMP.warn=null; $('storm').style.opacity=0; campDone('storm');
+      CAMP.act=3; CAMP.gateOpen=true; campClearBlock(3); if(CAMP.gate)CAMP.gate.visible=false;
+      const drop=addUnit('tank',ME,yuki.x+1.6,yuki.z+1.2);
+      if(drop){fx(ringG,drop.x,.1,drop.z,0x5fd38d,.5,1,2.6); boom(drop.x,drop.z,.7,0x8fe8ff,.4,0,1.6); radio('Rádio Aurora','Reforço: o robô Lince foi lançado junto da equipe. O gerador caiu e o portão da cratera abriu.');}
+      campDone('gate');
+      campSpawnWorms();
+    }
+  }
+  updCodeCrate();
+  campFalcon(dt);
+  if(CAMP.gateOpen){
+    CAMP.spiderT-=dt;
+    if(CAMP.spiderT<=0&&mutCount('spider')<3){CAMP.spiderT=22; spawnSpiderAt(t2w(26+Math.random()*4),t2w(16+Math.random()*3))}
+    if(mutCount('worm')<1){CAMP.wormT=(CAMP.wormT||0)-dt; if(CAMP.wormT<=0){CAMP.wormT=8; campSpawnWorms();}}
+  }
+  for(const e of ents){
+    if(e.dead||e.team!==1||e.k!=='u'||e.order.type!=='idle')continue;
+    let best=null,bd=11;
+    for(const o of ents){if(o.dead||o.team!==ME||o.k!=='u')continue; const d=dist(e,o); if(d<bd){bd=d;best=o}}
+    if(best)e.order={type:'attack',target:best};
+  }
+  for(const g of ents){
+    if(g.dead||g.type!=='grey'||g.order.type!=='idle')continue;
+    const lead=yuki||eng; if(lead&&dist(g,lead)>3.2){g.order={type:'move'}; pathTo(g,lead.x+1,lead.z+1)}
+  }
+  const uploader=(yuki&&CAMP.ant&&campNear(yuki,CAMP.ant.x,CAMP.ant.z,2.6))||(eng&&CAMP.ant&&campNear(eng,CAMP.ant.x,CAMP.ant.z,2.6));
+  if(CAMP.lab&&uploader){
+    if(CAMP.upload<=0){radio('Yuki','Transmissão iniciada. Segurem a antena.'); campStopLoop(); campPlayKey('upload',true,'sfx')}
+    CAMP.upload=Math.min(60,CAMP.upload+dt);
+    CAMP.waveT-=dt;
+    if(CAMP.waveT<=0){
+      CAMP.waveT=12;
+      addUnit('grenadier',1,t2w(24),t2w(18));
+      addUnit('rifle',1,t2w(40),t2w(18));
+      if(CAMP.upload>24)addUnit('tank',1,t2w(32),t2w(20));
+      radio('Rádio Aurora','A Legião está mandando reforços contra a antena.');
+    }
+  }
+  const wrap=$('uploadWrap');
+  if(wrap){
+    wrap.hidden=!(CAMP.lab&&CAMP.upload>0&&!over);
+    if(!wrap.hidden){$('uploadLbl').textContent='Transmissão '+Math.floor(CAMP.upload/60*100)+'%'; $('uploadFill').style.width=(CAMP.upload/60*100)+'%'}
+  }
+  if(CAMP.upload>=60)campWin();
+}
+function openBriefing(){
+  if(NET.on)return;
+  $('brief').hidden=false;
+}
+function startCampaign(){
+  campaignMission=true; campaignOn=true; creaturesOn=false; FAC=0; ME=0;
+  $('brief').hidden=true;
+  const u=new URL(location.href); u.searchParams.set('campanha','1'); history.replaceState(null,'',u);
+  beginMatch();
+  loadCampAudio();
+  startCampCine();
+}
+$('campBtn').addEventListener('click',()=>{openBriefing();sfx('click')});
+$('campBack').addEventListener('click',()=>{$('brief').hidden=true;sfx('click')});
+$('campStart').addEventListener('click',()=>{startCampaign();sfx('click')});
+$('cineSkip').addEventListener('click',()=>{endCampCine();sfx('click')});
+(function bootCampanha(){
+  const q=new URLSearchParams(location.search);
+  if(q.get('sala')||q.get('campanha')!=='1')return;
+  if(q.get('debug')==='1'&&q.get('start')==='1')startCampaign();
+  else openBriefing();
+})();
 window.CD={
   state(){return {me:ME,role:NET.role,code:NET.code,started:NET.started,on:NET.on,time,over,cash:[cash[0],cash[1]],
     ents:ents.filter(e=>!e.dead).map(e=>({id:e.id,type:e.type,team:e.team,k:e.k,x:+e.x.toFixed(2),z:+e.z.toFixed(2),hp:Math.round(e.hp)}))}},
@@ -4249,7 +4964,15 @@ window.CD={
   buildSaucer(){return buildSaucer()},
   spawnSaucer(x,z){return placeSaucer(x??0,z??0)},
   previewGreys(){return previewGreys()},
-  greyProps(){return greyProps.map(p=>{p.mesh.updateMatrixWorld(true); const b=new THREE.Box3().setFromObject(p.mesh); return {kind:p.kind,x:+p.x.toFixed(2),z:+p.z.toFixed(2),h:+(b.max.y-b.min.y).toFixed(3)}})}
+  camp(){return {on:campaignMission,act:CAMP.act,upload:CAMP.upload,storm:CAMP.storm,lab:CAMP.lab,research:CAMP.research,codes:!!CAMP.codes,barrier:CAMP.barrier.slice(),overlook:CAMP.overlook.slice(),gate:CAMP.gateOpen,objs:CAMP.objs.map(o=>({id:o.id,done:o.done}))}},
+  campDebug(id){campDebug(id); return window.CD.camp()},
+  startCamp(){startCampaign(); return true},
+  cine(){return {on:cineOn,t:+cineT.toFixed(2),blue:+cineBlue.toFixed(2),pct:$('cineLbl')?$('cineLbl').textContent:''}},
+  cineSkip(){endCampCine(); return true},
+  cineSeek(t){if(!cineOn)startCampCine(); cineHold=true; cineT=Math.max(0,t||0); cineStart=performance.now()-cineT*1000; if(cineT<7.7){cineLine=0; if($('radio'))$('radio').hidden=true} updCampCine(0); return window.CD.cine()},
+  campAudio(){return {loaded:Object.keys(campBuf).map(u=>u.split('/').pop()).sort(), loop:campLoopName, played:campPlayed.slice(), sfx:AUD.sfx, mus:AUD.mus, sfxGain:bus?bus.sfx.gain.value:null, musGain:bus?bus.mus.gain.value:null}},
+  greyProps(){return greyProps.map(p=>{p.mesh.updateMatrixWorld(true); const b=new THREE.Box3().setFromObject(p.mesh); return {kind:p.kind,x:+p.x.toFixed(2),z:+p.z.toFixed(2),h:+(b.max.y-b.min.y).toFixed(3)}})},
+  worms(){return ents.filter(e=>!e.dead&&e.type==='worm').map(e=>({x:+e.x.toFixed(2),z:+e.z.toFixed(2),burrowed:!!e.burrowed,st:e.mutSt,tx:Math.round(e.x+N/2),ty:Math.round(e.z+N/2)}))}
 };
 (function bootGreyPreview(){
   if(new URLSearchParams(location.search).get('preview')!=='greys')return;
