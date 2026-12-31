@@ -2739,11 +2739,17 @@ const CAMP_OGG={
   falcon:'assets/campanha/07_falcon_suprimento.ogg',
   upload:'assets/campanha/08_antena_upload_loop.ogg',
   concluido:'assets/campanha/08_antena_concluido.ogg',
-  vitoria:'assets/campanha/09_vitoria_campanha.ogg'
+  vitoria:'assets/campanha/09_vitoria_campanha.ogg',
+  rastro:'assets/campanha/10_verme_rastro_loop.ogg',
+  emerge:'assets/campanha/11_verme_emerge.ogg',
+  caixa:'assets/campanha/12_caixa_coletada.ogg',
+  cratera:'assets/campanha/13_cratera_tensao.ogg',
+  radio:'assets/campanha/14_briefing_radio.ogg'
 };
 const campBuf={}, campPlayed=[];
 let campLoad=null, campLoop=null, campLoopName='', campVoice=null;
-function campAudioUrls(){return [CAMP_OGG.serra,...CAMP_OGG.raio,CAMP_OGG.detonador,CAMP_OGG.conversao,CAMP_OGG.telepatia,CAMP_OGG.tanques,CAMP_OGG.falcon,CAMP_OGG.upload,CAMP_OGG.concluido,CAMP_OGG.vitoria]}
+let campMusic=null, campMusicGain=null, campMusicName='', wormLoop=null, wormGain=null, wormVol=0;
+function campAudioUrls(){return [CAMP_OGG.serra,...CAMP_OGG.raio,CAMP_OGG.detonador,CAMP_OGG.conversao,CAMP_OGG.telepatia,CAMP_OGG.tanques,CAMP_OGG.falcon,CAMP_OGG.upload,CAMP_OGG.concluido,CAMP_OGG.vitoria,CAMP_OGG.rastro,CAMP_OGG.emerge,CAMP_OGG.caixa,CAMP_OGG.cratera,CAMP_OGG.radio]}
 function loadCampAudio(){
   if(!campaignMission)return Promise.resolve(false);
   unlockAudio();
@@ -2761,7 +2767,75 @@ function campStopLoop(){
   campLoopName='';
 }
 function campStopVoice(){if(campVoice){try{campVoice.stop()}catch(e){} campVoice=null}}
-function stopCampAudio(){campStopLoop(); campStopVoice()}
+function campStopMusic(){
+  if(campMusic){try{campMusic.stop()}catch(e){} campMusic=null}
+  campMusicGain=null; campMusicName='';
+}
+function campStopWorm(){
+  if(wormLoop){try{wormLoop.stop()}catch(e){} wormLoop=null}
+  wormGain=null; wormVol=0;
+}
+function stopCampAudio(){campStopLoop(); campStopVoice(); campStopMusic(); campStopWorm()}
+function campStartMusic(key,fade){
+  if(!campaignMission)return;
+  unlockAudio();
+  if(!AC||!bus)return;
+  const url=CAMP_OGG[key], name=url.split('/').pop();
+  if(campMusicName===name)return;
+  const buf=campBuf[url];
+  if(!buf){loadCampAudio().then(ok=>{if(ok&&campaignMission)campStartMusic(key,fade)}); return}
+  const src=AC.createBufferSource(), g=AC.createGain();
+  src.buffer=buf; src.loop=true; g.gain.value=fade&&campMusic?0:1;
+  src.connect(g); g.connect(bus.mus); src.start();
+  campPlayed.push(name);
+  const old=campMusic, oldG=campMusicGain;
+  campMusic=src; campMusicGain=g; campMusicName=name;
+  if(fade&&old&&oldG){
+    const t0=performance.now();
+    const step=()=>{
+      if(campMusic!==src)return;
+      const k=Math.min(1,(performance.now()-t0)/1400);
+      g.gain.value=k; oldG.gain.value=1-k;
+      if(k<1)requestAnimationFrame(step);
+      else try{old.stop()}catch(e){}
+    };
+    step();
+  }else if(old){try{old.stop()}catch(e){}}
+}
+function campPlayRadio(){
+  unlockAudio();
+  if(!AC||!bus)return;
+  const url=CAMP_OGG.radio, buf=campBuf[url];
+  if(!buf){
+    fetch(url).then(r=>r.arrayBuffer()).then(ab=>AC.decodeAudioData(ab)).then(decoded=>{
+      campBuf[url]=decoded; campPlayRadio();
+    }).catch(()=>{});
+    return;
+  }
+  const src=AC.createBufferSource(), g=AC.createGain();
+  src.buffer=buf; g.gain.value=1; src.connect(g); g.connect(bus.sfx); src.start();
+  campPlayed.push('14_briefing_radio.ogg');
+}
+function campUpdWormAudio(){
+  if(!campaignMission||!AC||!bus||over){if(wormGain)wormGain.gain.value=0; wormVol=0; return}
+  let best=1e9;
+  for(const w of ents){
+    if(w.dead||w.type!=='worm'||!w.burrowed)continue;
+    best=Math.min(best,Math.hypot(w.x-target.x,w.z-target.z));
+    for(const u of ents)if(!u.dead&&u.team===ME&&u.k==='u')best=Math.min(best,Math.hypot(w.x-u.x,w.z-u.z));
+  }
+  wormVol=best<1e8?clamp(1-best/16,0,1):0;
+  if(wormVol<=0.02){if(wormGain)wormGain.gain.setTargetAtTime(0,AC.currentTime,.12); return}
+  const buf=campBuf[CAMP_OGG.rastro];
+  if(!buf){loadCampAudio(); return}
+  if(!wormLoop){
+    wormLoop=AC.createBufferSource(); wormGain=AC.createGain();
+    wormLoop.buffer=buf; wormLoop.loop=true; wormGain.gain.value=0;
+    wormLoop.connect(wormGain); wormGain.connect(bus.sfx); wormLoop.start();
+    campPlayed.push('10_verme_rastro_loop.ogg');
+  }
+  wormGain.gain.setTargetAtTime(wormVol,AC.currentTime,.12);
+}
 function campPlay(url,loop,channel){
   if(!campaignMission||!url)return false;
   unlockAudio();
@@ -3236,7 +3310,7 @@ function tick(dt){
   for(const e of ents){if(e.dead)continue;e.k==='u'?updateUnit(e,dt):updateBuilding(e,dt)}
   separate(); updProj(dt); updHeroNades(dt,true); updC4(dt); updFx(dt); EMShot.update(dt,cam); updEmbers(dt); updSW(dt); updCrates(dt); updGrowth(dt); updStorm(dt); floats.forEach(f=>f.t+=dt); floats=floats.filter(f=>f.t<1.1);
   ents=ents.filter(e=>!e.dead); if(!NET.on&&!campaignMission)aiUpdate(dt);
-  if(campaignMission)updCampaign(dt);
+  if(campaignMission){updCampaign(dt); campUpdWormAudio()}
   else updMutants(dt);
   if(NET.on&&NET.role==='host')hostBroadcast(dt);
 }
@@ -3461,7 +3535,7 @@ function updateCreature(u,dt){
         const f=nearestFree(clamp(w2t(u.x),1,N-2),clamp(w2t(u.z),1,N-2),8);
         if(f){u.x=t2w(f[0]);u.z=t2w(f[1])}
         campClampWorm(u);
-        u.burrowed=false;u.mutSt='emerge';u.emT=0;burstDirt(u.x,u.z); campWormTalk();
+        u.burrowed=false;u.mutSt='emerge';u.emT=0;burstDirt(u.x,u.z); if(campaignMission)campPlayKey('emerge'); campWormTalk();
       }
       return;
     }
@@ -4449,6 +4523,7 @@ function radio(who,txt,tele){
   box.hidden=false; box.classList.toggle('tele',!!tele);
   $('radioWho').textContent=who; $('radioTxt').textContent=txt; CAMP.radioT=7.5;
   if(tele)campPlayKey('telepatia');
+  else campPlayRadio();
 }
 function campUnit(type){return ents.find(e=>!e.dead&&!e.dying&&e.team===ME&&e.type===type)}
 function campNear(u,x,z,r){return u&&!u.dead&&!u.dying&&Math.hypot(u.x-x,u.z-z)<r}
@@ -4624,7 +4699,7 @@ function endCampCine(){
   if($('campHud'))$('campHud').hidden=false;
   paused=false; last=performance.now();
   campStopVoice();
-  loadCampAudio().then(()=>{if(campaignMission&&!over)campPlayKey('serra',true,'mus')});
+  loadCampAudio().then(()=>{if(campaignMission&&!over)campStartMusic('serra')});
   target.set(t2w(32),0,t2w(54)); camH=15; applyCam();
   radio('Rádio Aurora','Equipe, o desfiladeiro sobe até a cratera. Há barreiras laser no caminho.');
   if(cy)setSel([cy]);
@@ -4689,6 +4764,7 @@ function campTakeCodes(u){
   if(!CAMP.codeCrate||CAMP.codes)return;
   CAMP.codes=true; scene.remove(CAMP.codeCrate.m);
   if(CAMP.objs.some(o=>o.id==='codes'))campDone('codes');
+  campPlayKey('caixa');
   radio(u&&u.team===ME?'Yuki':'Equipe','Peguei os códigos! Saiam das cinzas, agora!');
   setTimeout(()=>{if(campaignMission&&!over)radio('Grey','Os vermes estão vindo. Saiam das cinzas agora.','tele')},2200);
 }
@@ -4775,7 +4851,7 @@ function campLose(msg){
 function campWin(){
   if(over)return;
   campDone('upload');
-  campStopLoop();
+  campStopLoop(); campStopMusic(); campStopWorm();
   campPlayKey('concluido');
   setTimeout(()=>{if(campaignMission)campPlayKey('vitoria')},1200);
   showEndPanel('win','Vitória','var(--ok)','Os Greys contam que não vieram sozinhos... outra nave está a caminho.');
@@ -4812,7 +4888,7 @@ function campDebug(id){
   if(id==='laser'){CAMP.barrier=[false,false]; campClearBlock(1); campClearBlock(2); if(CAMP.laser)CAMP.laser.forEach(m=>{if(m)m.visible=false}); campDone('laser1'); campDone('laser2'); if(y){y.x=t2w(32); y.z=t2w(44)}}
   if(id==='photo'&&y){y.x=CAMP.views[0].x; y.z=CAMP.views[0].z}
   if(id==='gen'&&y&&CAMP.gen){y.x=CAMP.gen.x+1.4; y.z=CAMP.gen.z; CAMP.storm=true; CAMP.act=2}
-  if(id==='gate'){campClearBlock(1);campClearBlock(2);campClearBlock(3); CAMP.barrier=[false,false]; CAMP.gateOpen=true; CAMP.storm=false; if(CAMP.gate)CAMP.gate.visible=false; if(CAMP.laser)CAMP.laser.forEach(m=>{if(m)m.visible=false}); if(CAMP.gen&&!CAMP.gen.dead)kill(CAMP.gen,null); if(y&&!ents.some(e=>!e.dead&&e.team===ME&&e.type==='tank'))addUnit('tank',ME,y.x+1.4,y.z+1); campSpawnWorms()}
+  if(id==='gate'){campClearBlock(1);campClearBlock(2);campClearBlock(3); CAMP.barrier=[false,false]; CAMP.gateOpen=true; CAMP.storm=false; if(CAMP.gate)CAMP.gate.visible=false; if(CAMP.laser)CAMP.laser.forEach(m=>{if(m)m.visible=false}); if(CAMP.gen&&!CAMP.gen.dead)kill(CAMP.gen,null); if(y&&!ents.some(e=>!e.dead&&e.team===ME&&e.type==='tank'))addUnit('tank',ME,y.x+1.4,y.z+1); campSpawnWorms(); campStartMusic('cratera',true)}
   if(id==='research'&&eng&&CAMP.post){eng.x=CAMP.post.x; eng.z=CAMP.post.z; captureBuilding(CAMP.post,eng)}
   if(id==='lab'&&eng&&CAMP.labB){if(!CAMP.research)onCampCapture(CAMP.post); if(!CAMP.codes)campTakeCodes(eng); eng.x=CAMP.labB.x; eng.z=CAMP.labB.z; captureBuilding(CAMP.labB,eng)}
   if(id==='upload'&&y&&CAMP.ant){if(!CAMP.lab)campDebug('lab'); y.x=CAMP.ant.x; y.z=CAMP.ant.z+1.5; CAMP.upload=58}
@@ -4863,7 +4939,7 @@ function updCampaign(dt){
       for(const o of ents){if(!o.dead&&o.team===1&&Math.hypot(o.x-CAMP.gen.x,o.z-CAMP.gen.z)<4.2)hurt(o,80,yuki)}
       kill(CAMP.gen,yuki);
       CAMP.storm=false; CAMP.warn=null; $('storm').style.opacity=0; campDone('storm');
-      CAMP.act=3; CAMP.gateOpen=true; campClearBlock(3); if(CAMP.gate)CAMP.gate.visible=false;
+      CAMP.act=3; CAMP.gateOpen=true; campClearBlock(3); if(CAMP.gate)CAMP.gate.visible=false; campStartMusic('cratera',true);
       const drop=addUnit('tank',ME,yuki.x+1.6,yuki.z+1.2);
       if(drop){fx(ringG,drop.x,.1,drop.z,0x5fd38d,.5,1,2.6); boom(drop.x,drop.z,.7,0x8fe8ff,.4,0,1.6); radio('Rádio Aurora','Reforço: o robô Lince foi lançado junto da equipe. O gerador caiu e o portão da cratera abriu.');}
       campDone('gate');
@@ -4910,6 +4986,7 @@ function updCampaign(dt){
 function openBriefing(){
   if(NET.on)return;
   $('brief').hidden=false;
+  campPlayRadio();
 }
 function startCampaign(){
   campaignMission=true; campaignOn=true; creaturesOn=false; FAC=0; ME=0;
@@ -4970,7 +5047,7 @@ window.CD={
   cine(){return {on:cineOn,t:+cineT.toFixed(2),blue:+cineBlue.toFixed(2),pct:$('cineLbl')?$('cineLbl').textContent:''}},
   cineSkip(){endCampCine(); return true},
   cineSeek(t){if(!cineOn)startCampCine(); cineHold=true; cineT=Math.max(0,t||0); cineStart=performance.now()-cineT*1000; if(cineT<7.7){cineLine=0; if($('radio'))$('radio').hidden=true} updCampCine(0); return window.CD.cine()},
-  campAudio(){return {loaded:Object.keys(campBuf).map(u=>u.split('/').pop()).sort(), loop:campLoopName, played:campPlayed.slice(), sfx:AUD.sfx, mus:AUD.mus, sfxGain:bus?bus.sfx.gain.value:null, musGain:bus?bus.mus.gain.value:null}},
+  campAudio(){return {loaded:Object.keys(campBuf).map(u=>u.split('/').pop()).sort(), loop:campLoopName, music:campMusicName, wormVol:+wormVol.toFixed(3), played:campPlayed.slice(), sfx:AUD.sfx, mus:AUD.mus, sfxGain:bus?bus.sfx.gain.value:null, musGain:bus?bus.mus.gain.value:null}},
   greyProps(){return greyProps.map(p=>{p.mesh.updateMatrixWorld(true); const b=new THREE.Box3().setFromObject(p.mesh); return {kind:p.kind,x:+p.x.toFixed(2),z:+p.z.toFixed(2),h:+(b.max.y-b.min.y).toFixed(3)}})},
   worms(){return ents.filter(e=>!e.dead&&e.type==='worm').map(e=>({x:+e.x.toFixed(2),z:+e.z.toFixed(2),burrowed:!!e.burrowed,st:e.mutSt,tx:Math.round(e.x+N/2),ty:Math.round(e.z+N/2)}))}
 };
