@@ -161,17 +161,25 @@ html.touch #mpBox input,html.touch #mpBox .btn,html.touch #mode button,html.touc
 #brief .card{width:min(640px,100%);max-height:100%;overflow:auto}
 #brief h2{color:#ff7a2a}
 #brief ol{margin:0 0 14px;padding-left:18px;color:#d7c2b4;font:400 13px/1.45 var(--display)}
-#campHud{position:absolute;left:12px;top:78px;box-sizing:border-box;width:min(260px,72vw);max-width:260px;background:rgba(18,8,6,.62);border:1px solid #8a4b2c;padding:4px 6px;z-index:4;pointer-events:none}
-#campHud.open{pointer-events:auto;background:rgba(18,8,6,.7)}
-#campHudBtn{pointer-events:auto;display:block;width:100%;margin:0;padding:3px 4px;border:0;background:transparent;color:#ffb15a;font:700 11px var(--display);letter-spacing:.06em;text-align:left;cursor:pointer}
-#campHudNow{margin:1px 2px 0;font:500 10px/1.25 var(--mono);color:#e7d2c4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
-#campHud.open #campHudNow{display:none}
-#campHud:not(.open) #campObjs{display:none}
-#campHud ul{margin:3px 0 0;padding:0;list-style:none}
-#campHud li{font:500 10px/1.2 var(--mono);color:#e7d2c4;margin:0 0 1px}
-#campHud li.done{color:#5fd38d;text-decoration:line-through}
-#campHud.flash{border-color:#f0c24b;box-shadow:0 0 12px rgba(240,194,75,.55)}
-#campHud.flash #campHudBtn{color:#ffe08a}
+#campHud{position:absolute;left:12px;top:112px;z-index:4;pointer-events:none}
+html.touch #campHud{left:max(8px,env(safe-area-inset-left,0px));top:max(92px,calc(env(safe-area-inset-top,0px) + 86px));z-index:6}
+#campPager{pointer-events:auto;position:relative;width:48px;height:48px;padding:0;border:2px solid #0b0d10;border-radius:8px 8px 11px 11px;background:linear-gradient(180deg,#6a727c 0%,#3a414a 46%,#1c2128 100%);box-shadow:inset 0 1px 0 #9aa3ad,inset 0 -2px 0 #0c0f12,0 2px 8px rgba(0,0,0,.55);cursor:pointer}
+#campPager::before{content:"";position:absolute;right:9px;top:-7px;width:3px;height:8px;border-radius:1px;background:#b7c0c8;box-shadow:0 0 0 1px #1a1e24}
+#campPager .scr{display:block;margin:8px 6px 0;height:16px;border-radius:2px;background:#06140b;box-shadow:inset 0 0 0 1px #1f6a38,0 0 7px rgba(51,255,102,.28);color:#33ff66;font:700 8px/16px var(--mono);text-align:center;text-shadow:0 0 5px #33ff66;letter-spacing:.08em}
+#campPagerBadge{position:absolute;right:-8px;top:-8px;min-width:18px;padding:0 3px;border-radius:8px;background:#1a1208;border:1px solid #c9a227;color:#f0c24b;font:700 9px/14px var(--mono);box-shadow:0 1px 3px rgba(0,0,0,.55)}
+#campPagerLed{position:absolute;left:8px;bottom:7px;width:8px;height:8px;border-radius:50%;background:#5a1818;box-shadow:0 0 0 1px #220808}
+#campPager .keys{position:absolute;right:7px;bottom:8px;display:flex;gap:2px;pointer-events:none}
+#campPager .keys b{display:block;width:6px;height:4px;border-radius:1px;background:#8b949e}
+#campPager.alert #campPagerLed{background:#ff3b3b;box-shadow:0 0 10px #ff3b3b,0 0 0 1px #5a1010;animation:pagerBlink .55s steps(2,end) infinite}
+@keyframes pagerBlink{0%,49%{opacity:1}50%,100%{opacity:.18}}
+#campTerm{pointer-events:auto;display:none;position:absolute;left:56px;top:0;box-sizing:border-box;width:min(340px,78vw);max-width:340px;background:#000;border:1px solid #1d6b38;box-shadow:0 0 18px rgba(51,255,102,.18);color:#33ff66;font:500 12px/1.35 var(--mono);text-shadow:0 0 6px rgba(51,255,102,.45)}
+#campHud.open #campTerm{display:block}
+#campTerm::after{content:"";pointer-events:none;position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(51,255,102,.05) 0 1px,transparent 1px 3px)}
+#campTerm .termBar{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 6px;border-bottom:1px solid #1d6b38;color:#7dff9a;font:700 9px var(--mono)}
+#campTerm .termBar span{min-width:0;white-space:nowrap}
+#campTermX{pointer-events:auto;flex:0 0 auto;border:0;background:transparent;color:#33ff66;font:700 12px var(--mono);cursor:pointer;padding:0 2px}
+#campTermBody{margin:0;padding:6px 8px 8px;white-space:pre-wrap;min-height:72px}
+#campTermBody .cur{animation:pagerBlink .7s steps(2,end) infinite}
 #radio{position:absolute;left:50%;bottom:54px;transform:translateX(-50%);width:min(520px,86%);background:rgba(12,8,10,.94);border:1px solid #8a4b2c;padding:10px 12px;z-index:5}
 #radio.tele{border-color:#b57bff;box-shadow:0 0 18px rgba(150,80,255,.35)}
 #radio .who{font:700 11px var(--mono);letter-spacing:.12em;color:#f0c24b}
@@ -426,7 +434,13 @@ html.touch #fsBtn{display:inline-block}
         <button class="mb" id="campBack" type="button">Voltar</button>
       </div>
     </div>
-    <div id="campHud" hidden><button type="button" id="campHudBtn">OBJETIVOS (0/9) ▾</button><div id="campHudNow"></div><ul id="campObjs"></ul></div>
+    <div id="campHud" hidden>
+      <button type="button" id="campPager" aria-label="Objetivos"><span class="scr">MSG</span><span id="campPagerBadge">0/10</span><i id="campPagerLed"></i><span class="keys"><b></b><b></b></span></button>
+      <div id="campTerm" hidden>
+        <div class="termBar"><span>pager@guarda-aurora:~$ cat objetivos.txt</span><button type="button" id="campTermX">[x]</button></div>
+        <pre id="campTermBody"></pre>
+      </div>
+    </div>
     <div id="radio" hidden><div class="who" id="radioWho"></div><p id="radioTxt"></p></div>
     <div id="uploadWrap" hidden><span id="uploadLbl">Transmissão 0%</span><div id="uploadBar"><i id="uploadFill"></i></div></div>
     <div id="campDebug" hidden></div>
@@ -2524,6 +2538,7 @@ window.addEventListener('keydown',e=>{
   const k=e.key.toLowerCase(); keys.add(k);
   if(cineOn&&k==='escape'){endCampCine();return}
   if(k==='o'&&campaignMission&&$('campHud')&&!$('campHud').hidden){toggleCampHud();return}
+  if(k==='escape'&&campHudOpen){closeCampHud();return}
   if(paused||over)return;
   if(k==='escape'){stopPlacing();cancelModes();amoveMode=false;stage.style.cursor=''}
   if(k==='s'&&!e.ctrlKey){issue({a:'stop',ids:sel.filter(x=>x.k==='u'&&x.team===ME&&x.type!=='harvester'&&!x.dead).map(x=>x.id)})}
@@ -4521,34 +4536,58 @@ const CAMP_OBJS=[
   ['greys','Libertar os Greys no laboratório'],
   ['upload','Transmitir as leituras da nave']
 ];
-let campHudOpen=false, campHudFlash='', campHudSig='';
-function toggleCampHud(){
-  campHudOpen=!campHudOpen;
-  renderCampObjs();
+let campHudOpen=false, campHudSig='', campPagerAlert=false, campTermFull='', campTermTimer=0;
+function campObjLines(){
+  const cur=CAMP.objs.find(o=>!o.done);
+  return CAMP.objs.map(o=>{
+    if(o.done)return '[OK] '+o.label;
+    if(cur&&o.id===cur.id)return '[>>] '+o.label+' <span class="cur">█</span>';
+    return '[  ] '+o.label;
+  }).join('\n');
 }
-function flashCampHud(line){
-  campHudFlash=line||'';
-  const hud=$('campHud'); if(!hud)return;
-  hud.classList.remove('flash'); void hud.offsetWidth; hud.classList.add('flash');
-  clearTimeout(flashCampHud.t);
-  flashCampHud.t=setTimeout(()=>{hud.classList.remove('flash'); campHudFlash=''; renderCampObjs()},1400);
-  renderCampObjs();
+function stopCampType(){if(campTermTimer){clearInterval(campTermTimer); campTermTimer=0}}
+function skipCampType(){
+  stopCampType();
+  const body=$('campTermBody'); if(body&&campTermFull)body.innerHTML=campTermFull;
 }
+function openCampHud(){
+  campHudOpen=true; campPagerAlert=false;
+  const hud=$('campHud'), term=$('campTerm'), pager=$('campPager');
+  if(hud)hud.classList.add('open');
+  if(pager)pager.classList.remove('alert');
+  if(term)term.hidden=false;
+  campTermFull=campObjLines();
+  const body=$('campTermBody'); if(!body)return;
+  stopCampType();
+  let i=0; body.textContent='';
+  const plain=campTermFull.replace(/<[^>]+>/g,'');
+  campTermTimer=setInterval(()=>{
+    i+=12;
+    if(i>=plain.length){skipCampType();return}
+    body.textContent=plain.slice(0,i);
+  },12);
+}
+function closeCampHud(){
+  campHudOpen=false; stopCampType();
+  const hud=$('campHud'), term=$('campTerm');
+  if(hud)hud.classList.remove('open');
+  if(term)term.hidden=true;
+}
+function toggleCampHud(){if(campHudOpen)closeCampHud(); else openCampHud()}
 function campDone(id){const o=CAMP.objs.find(x=>x.id===id); if(o)o.done=true; renderCampObjs()}
 function renderCampObjs(){
-  const ul=$('campObjs'), hud=$('campHud'), btn=$('campHudBtn'), now=$('campHudNow'); if(!ul||!hud)return;
+  const hud=$('campHud'), badge=$('campPagerBadge'), pager=$('campPager'); if(!hud)return;
   const done=CAMP.objs.filter(o=>o.done).length, total=CAMP.objs.length;
-  const cur=CAMP.objs.find(o=>!o.done);
   const sig=CAMP.objs.map(o=>o.id+':'+(o.done?1:0)+':'+o.label).join('|');
   const changed=!!(campHudSig&&sig!==campHudSig);
-  const added=changed?CAMP.objs.find(o=>!campHudSig.includes(o.id+':')):null;
-  const finished=changed?CAMP.objs.find(o=>o.done&&campHudSig.includes(o.id+':0:')):null;
   campHudSig=sig;
-  if(changed)flashCampHud(added?added.label:(finished?finished.label:(cur?cur.label:'')));
-  hud.classList.toggle('open',campHudOpen);
-  if(btn)btn.textContent='OBJETIVOS ('+done+'/'+total+') '+(campHudOpen?'▴':'▾');
-  if(now)now.textContent=campHudFlash|| (cur?cur.label:'Todos os objetivos concluídos');
-  ul.innerHTML=CAMP.objs.map(o=>`<li class="${o.done?'done':''}">${o.done?'✓':'○'} ${o.label}</li>`).join('');
+  if(badge)badge.textContent=done+'/'+total;
+  if(changed&&!campHudOpen){
+    campPagerAlert=true;
+    if(pager)pager.classList.add('alert');
+    if(typeof campPlayRadio==='function')campPlayRadio();
+  }
+  if(campHudOpen){campTermFull=campObjLines(); if(!campTermTimer)skipCampType()}
 }
 function radio(who,txt,tele){
   const box=$('radio'); if(!box)return;
@@ -4645,7 +4684,7 @@ function setupCampaign(){
   campPlaceCodeCrate();
   target.set(t2w(32),0,t2w(54)); camH=15; applyCam();
   if(yuki)setSel([yuki]);
-  campHudOpen=false; campHudFlash=''; campHudSig='';
+  campHudOpen=false; campHudSig=''; campPagerAlert=false; stopCampType();
   $('campHud').hidden=true; renderCampObjs();
   if($('radio'))$('radio').hidden=true;
   updFog();
@@ -5033,9 +5072,14 @@ $('campBtn').addEventListener('click',()=>{openBriefing();sfx('click')});
 $('campBack').addEventListener('click',()=>{$('brief').hidden=true;sfx('click')});
 $('campStart').addEventListener('click',()=>{startCampaign();sfx('click')});
 $('cineSkip').addEventListener('click',()=>{endCampCine();sfx('click')});
-$('campHudBtn').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();toggleCampHud();sfx('click')});
-$('campHudBtn').addEventListener('mousedown',e=>e.stopPropagation());
-$('campHudBtn').addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
+$('campPager').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();toggleCampHud();sfx('click')});
+$('campPager').addEventListener('mousedown',e=>e.stopPropagation());
+$('campPager').addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
+$('campTermX').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();closeCampHud();sfx('click')});
+$('campTerm').addEventListener('mousedown',e=>e.stopPropagation());
+$('campTerm').addEventListener('click',e=>{e.stopPropagation(); skipCampType()});
+$('campTerm').addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
+$('campTerm').addEventListener('touchend',e=>{e.stopPropagation(); skipCampType()},{passive:true});
 (function bootCampanha(){
   const q=new URLSearchParams(location.search);
   if(q.get('sala')||q.get('campanha')!=='1')return;
