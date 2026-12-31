@@ -161,10 +161,17 @@ html.touch #mpBox input,html.touch #mpBox .btn,html.touch #mode button,html.touc
 #brief .card{width:min(640px,100%);max-height:100%;overflow:auto}
 #brief h2{color:#ff7a2a}
 #brief ol{margin:0 0 14px;padding-left:18px;color:#d7c2b4;font:400 13px/1.45 var(--display)}
-#campHud{position:absolute;left:12px;top:78px;width:min(280px,46vw);background:rgba(18,8,6,.88);border:1px solid #8a4b2c;padding:8px 10px;z-index:4;pointer-events:none}
-#campHud b{display:block;font:700 12px var(--display);letter-spacing:.08em;color:#ffb15a;margin-bottom:4px}
-#campHud li{font:500 11px/1.35 var(--mono);color:#e7d2c4;margin:0 0 3px}
+#campHud{position:absolute;left:12px;top:78px;box-sizing:border-box;width:min(260px,72vw);max-width:260px;background:rgba(18,8,6,.62);border:1px solid #8a4b2c;padding:4px 6px;z-index:4;pointer-events:none}
+#campHud.open{pointer-events:auto;background:rgba(18,8,6,.7)}
+#campHudBtn{pointer-events:auto;display:block;width:100%;margin:0;padding:3px 4px;border:0;background:transparent;color:#ffb15a;font:700 11px var(--display);letter-spacing:.06em;text-align:left;cursor:pointer}
+#campHudNow{margin:1px 2px 0;font:500 10px/1.25 var(--mono);color:#e7d2c4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+#campHud.open #campHudNow{display:none}
+#campHud:not(.open) #campObjs{display:none}
+#campHud ul{margin:3px 0 0;padding:0;list-style:none}
+#campHud li{font:500 10px/1.2 var(--mono);color:#e7d2c4;margin:0 0 1px}
 #campHud li.done{color:#5fd38d;text-decoration:line-through}
+#campHud.flash{border-color:#f0c24b;box-shadow:0 0 12px rgba(240,194,75,.55)}
+#campHud.flash #campHudBtn{color:#ffe08a}
 #radio{position:absolute;left:50%;bottom:54px;transform:translateX(-50%);width:min(520px,86%);background:rgba(12,8,10,.94);border:1px solid #8a4b2c;padding:10px 12px;z-index:5}
 #radio.tele{border-color:#b57bff;box-shadow:0 0 18px rgba(150,80,255,.35)}
 #radio .who{font:700 11px var(--mono);letter-spacing:.12em;color:#f0c24b}
@@ -419,7 +426,7 @@ html.touch #fsBtn{display:inline-block}
         <button class="mb" id="campBack" type="button">Voltar</button>
       </div>
     </div>
-    <div id="campHud" hidden><b>OBJETIVOS</b><ul id="campObjs"></ul></div>
+    <div id="campHud" hidden><button type="button" id="campHudBtn">OBJETIVOS (0/9) ▾</button><div id="campHudNow"></div><ul id="campObjs"></ul></div>
     <div id="radio" hidden><div class="who" id="radioWho"></div><p id="radioTxt"></p></div>
     <div id="uploadWrap" hidden><span id="uploadLbl">Transmissão 0%</span><div id="uploadBar"><i id="uploadFill"></i></div></div>
     <div id="campDebug" hidden></div>
@@ -2516,6 +2523,7 @@ window.addEventListener('keydown',e=>{
   if(e.target.tagName==='BUTTON'&&(e.key===' '||e.key==='Enter'))return;
   const k=e.key.toLowerCase(); keys.add(k);
   if(cineOn&&k==='escape'){endCampCine();return}
+  if(k==='o'&&campaignMission&&$('campHud')&&!$('campHud').hidden){toggleCampHud();return}
   if(paused||over)return;
   if(k==='escape'){stopPlacing();cancelModes();amoveMode=false;stage.style.cursor=''}
   if(k==='s'&&!e.ctrlKey){issue({a:'stop',ids:sel.filter(x=>x.k==='u'&&x.team===ME&&x.type!=='harvester'&&!x.dead).map(x=>x.id)})}
@@ -4513,9 +4521,33 @@ const CAMP_OBJS=[
   ['greys','Libertar os Greys no laboratório'],
   ['upload','Transmitir as leituras da nave']
 ];
+let campHudOpen=false, campHudFlash='', campHudSig='';
+function toggleCampHud(){
+  campHudOpen=!campHudOpen;
+  renderCampObjs();
+}
+function flashCampHud(line){
+  campHudFlash=line||'';
+  const hud=$('campHud'); if(!hud)return;
+  hud.classList.remove('flash'); void hud.offsetWidth; hud.classList.add('flash');
+  clearTimeout(flashCampHud.t);
+  flashCampHud.t=setTimeout(()=>{hud.classList.remove('flash'); campHudFlash=''; renderCampObjs()},1400);
+  renderCampObjs();
+}
 function campDone(id){const o=CAMP.objs.find(x=>x.id===id); if(o)o.done=true; renderCampObjs()}
 function renderCampObjs(){
-  const ul=$('campObjs'); if(!ul)return;
+  const ul=$('campObjs'), hud=$('campHud'), btn=$('campHudBtn'), now=$('campHudNow'); if(!ul||!hud)return;
+  const done=CAMP.objs.filter(o=>o.done).length, total=CAMP.objs.length;
+  const cur=CAMP.objs.find(o=>!o.done);
+  const sig=CAMP.objs.map(o=>o.id+':'+(o.done?1:0)+':'+o.label).join('|');
+  const changed=!!(campHudSig&&sig!==campHudSig);
+  const added=changed?CAMP.objs.find(o=>!campHudSig.includes(o.id+':')):null;
+  const finished=changed?CAMP.objs.find(o=>o.done&&campHudSig.includes(o.id+':0:')):null;
+  campHudSig=sig;
+  if(changed)flashCampHud(added?added.label:(finished?finished.label:(cur?cur.label:'')));
+  hud.classList.toggle('open',campHudOpen);
+  if(btn)btn.textContent='OBJETIVOS ('+done+'/'+total+') '+(campHudOpen?'▴':'▾');
+  if(now)now.textContent=campHudFlash|| (cur?cur.label:'Todos os objetivos concluídos');
   ul.innerHTML=CAMP.objs.map(o=>`<li class="${o.done?'done':''}">${o.done?'✓':'○'} ${o.label}</li>`).join('');
 }
 function radio(who,txt,tele){
@@ -4613,6 +4645,7 @@ function setupCampaign(){
   campPlaceCodeCrate();
   target.set(t2w(32),0,t2w(54)); camH=15; applyCam();
   if(yuki)setSel([yuki]);
+  campHudOpen=false; campHudFlash=''; campHudSig='';
   $('campHud').hidden=true; renderCampObjs();
   if($('radio'))$('radio').hidden=true;
   updFog();
@@ -5000,6 +5033,9 @@ $('campBtn').addEventListener('click',()=>{openBriefing();sfx('click')});
 $('campBack').addEventListener('click',()=>{$('brief').hidden=true;sfx('click')});
 $('campStart').addEventListener('click',()=>{startCampaign();sfx('click')});
 $('cineSkip').addEventListener('click',()=>{endCampCine();sfx('click')});
+$('campHudBtn').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();toggleCampHud();sfx('click')});
+$('campHudBtn').addEventListener('mousedown',e=>e.stopPropagation());
+$('campHudBtn').addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
 (function bootCampanha(){
   const q=new URLSearchParams(location.search);
   if(q.get('sala')||q.get('campanha')!=='1')return;
