@@ -2409,6 +2409,7 @@ window.addEventListener('keydown',e=>{
   if(k==='escape'){stopPlacing();cancelModes();amoveMode=false;stage.style.cursor=''}
   if(k==='s'&&!e.ctrlKey){issue({a:'stop',ids:sel.filter(x=>x.k==='u'&&x.team===ME&&x.type!=='harvester'&&!x.dead).map(x=>x.id)})}
   if(k==='a'&&sel.some(u=>u.k==='u'&&u.team===ME&&u.type!=='harvester')){amoveMode=true;stage.style.cursor='crosshair'}
+  if(k==='q'&&!e.ctrlKey){const army=ents.filter(o=>!o.dead&&o.team===ME&&o.k==='u'&&o.type!=='harvester');setSel(army);if(army.length)toast(army.length+' unidades de combate selecionadas')}
   if(/^[1-9]$/.test(k)){if(e.ctrlKey||e.metaKey){groups[k]=sel.filter(s=>s.team===ME);e.preventDefault()}else if(groups[k]){setSel(groups[k].filter(s=>!s.dead))}}
 });
 window.addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());if(e.key.toLowerCase()==='p'&&!over&&$('intro').hidden){if(NET.on){toast('No multiplayer a partida não pausa');return}paused=!paused;toast(paused?'Pausado (P para continuar)':'Retomado');syncPauseUi()}});
@@ -2445,6 +2446,8 @@ function miniGo(e){if(!radarOn)return;const r=mini.getBoundingClientRect(),px=(e
 mini.addEventListener('mousedown',e=>{miniDrag=true;miniGo(e);e.preventDefault()});
 window.addEventListener('mousemove',e=>{if(miniDrag)miniGo(e)});
 let radarOn=false;
+const miniPings=[];
+function addMiniPing(x,z){const now=performance.now();if(miniPings.some(p=>now-p.t<900&&Math.hypot(p.x-x,p.z-z)<8))return;miniPings.push({x,z,t:now});if(miniPings.length>12)miniPings.shift()}
 function drawMini(){
   mx.setTransform(1,0,0,1,0,0); mx.clearRect(0,0,MW,MH);
   radarOn=hasB(ME,'radar')&&!lowPower(ME)&&!storm.on;
@@ -2457,6 +2460,10 @@ function drawMini(){
     if(e.k==='b'){mx.fillRect(x-4,y-3,8,6)}else{mx.fillRect(x-2,y-2,e.def.creature?5:4,e.def.creature?5:4)}}
   const cs=[[0,0],[W,0],[W,H],[0,H]].map(([px,py])=>{const g=groundAt(px,py);return g?m2s(g.x+N/2,g.z+N/2):[0,0]});
   mx.strokeStyle='rgba(255,255,255,.8)';mx.lineWidth=1.5;mx.beginPath();cs.forEach((c,i)=>i?mx.lineTo(c[0],c[1]):mx.moveTo(c[0],c[1]));mx.closePath();mx.stroke();
+  const now=performance.now();
+  for(let i=miniPings.length-1;i>=0;i--){const p=miniPings[i],age=(now-p.t)/1800;if(age>=1){miniPings.splice(i,1);continue}
+    const [px,py]=m2s(p.x+N/2,p.z+N/2),rad=4+age*18;
+    mx.strokeStyle=`rgba(255,93,93,${1-age})`;mx.lineWidth=2;mx.beginPath();mx.arc(px,py,rad,0,Math.PI*2);mx.stroke();}
 }
 
 
@@ -2547,6 +2554,7 @@ const SFX={
 };
 const GAP={shot:70,mg:80,impact:90,missile:120,cannon:90,arc:90,flame:80,boom:120,pop:60,step:55,coin:150,build:300};
 function sfx(n,x,z){
+  if(n==='alert'&&x!==undefined)addMiniPing(x,z);
   if(!AC||!bus||!AUD.sfx)return; let m=1;
   if(x!==undefined){const d=Math.hypot(x-target.x,z-target.z),Rg=camH*1.1+6;if(d>Rg)return;m=1-.6*d/Rg}
   const t=performance.now(); if(t-(sfxLast[n]||0)<(GAP[n]||0))return; sfxLast[n]=t;
